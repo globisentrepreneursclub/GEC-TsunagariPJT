@@ -49,6 +49,10 @@ body{margin:0;padding:0;font-family:'Noto Sans JP',sans-serif;color:#fff;backgro
 .room-tile:active{background:rgba(59,130,246,0.22)}
 .room-tile-icon{font-size:1.7rem;line-height:1}
 .room-tile-label{font-size:0.76rem;line-height:1.3}
+.portal-back{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;background:#002c50;color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:9999px;font-family:'Noto Sans JP',sans-serif;font-size:0.82rem;font-weight:700;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,0.35)}
+.portal-back:hover{background:#00213c}
+.portal-back:focus-visible{outline:2px solid #659dd8;outline-offset:2px}
+body.hide-portal-back .portal-back{display:none}
 /* Progress */
 .progress-bar{height:5px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden}
 .progress-fill{height:100%;background:linear-gradient(90deg,#1d4ed8,#60a5fa);border-radius:3px;transition:width 0.35s ease}
@@ -121,6 +125,9 @@ body{margin:0;padding:0;font-family:'Noto Sans JP',sans-serif;color:#fff;backgro
 <div class="gec-glow2"></div>
 <div class="gec-hex"></div>
 </div>
+
+<!-- どの画面からもポータルへ戻れる常設ボタン（診断の回答中だけ隠す） -->
+<a id="portal-back" class="portal-back" href="portal.html" aria-label="GECポータルへ戻る"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>GECポータル</a>
 
 <!-- ========================================================
      SCREEN 1: トップ
@@ -540,6 +547,7 @@ body{margin:0;padding:0;font-family:'Noto Sans JP',sans-serif;color:#fff;backgro
 <button class="room-tile" onclick="window.location.href='members.html'"><span class="room-tile-icon">🗺️</span><span class="room-tile-label">メンバー一覧</span></button>
 <button class="room-tile" onclick="toggleStatusEditor()"><span class="room-tile-icon">✏️</span><span class="room-tile-label">現状を更新</span></button>
 <button class="room-tile" onclick="toggleDiagnosisHistory()"><span class="room-tile-icon">🕐</span><span class="room-tile-label">診断履歴</span></button>
+<button class="room-tile" onclick="window.location.href='portal.html'"><span class="room-tile-icon">🏠</span><span class="room-tile-label">GECポータル<br>（イベント）</span></button>
 <button class="room-tile" id="room-approve-btn" style="grid-column:1 / span 2" onclick="goTo('approve')"><span class="room-tile-icon">🤝</span><span class="room-tile-label">仲間のクエストを承認</span></button>
 </div>
 
@@ -620,6 +628,6 @@ body{margin:0;padding:0;font-family:'Noto Sans JP',sans-serif;color:#fff;backgro
 <script src="lib/diagnosis.js"></script>
 <!-- config.js はGit管理外（.gitignore）。config.example.js をコピーして値を設定してください -->
 <script src="config.js"></script>
-<script src="gec-app.js?v=20261008a"></script>
+<script src="gec-app.js?v=20261105a"></script>
 </body>
 </html>

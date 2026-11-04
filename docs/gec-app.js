@@ -285,6 +285,8 @@ function goTo(id) {
   const t = document.getElementById('screen-' + id);
   if (!t) return;
   t.classList.add('active');
+  // 回答中・分析中は誤タップで離脱しないよう、ポータルへ戻るボタンを隠す
+  document.body.classList.toggle('hide-portal-back', id === 'survey' || id === 'analyzing');
   window.scrollTo(0, 0);
   document.documentElement.scrollTop = 0;
   document.body.scrollTop = 0;
