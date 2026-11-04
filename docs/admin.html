@@ -33,6 +33,15 @@
 <div id="app" class="hidden p-4 md:p-6">
   <section class="mb-8 border border-[#2a2d38] rounded-xl p-4">
     <h2 class="font-bold mb-3">📅 イベント管理</h2>
+    <div class="mb-4 bg-[#151822] border border-[#2a2d38] rounded-lg p-3 text-sm">
+      <label for="ev-paste" class="font-bold block mb-1">✨ 告知文から自動入力</label>
+      <p class="text-xs text-gray-400 mb-2">Facebookのイベントや投稿の文章をそのまま貼り付けて「読み取る」を押すと、下のフォームに入ります。内容を確認してから保存してください。</p>
+      <textarea id="ev-paste" rows="5" maxlength="8000" placeholder="ここに告知文を貼り付け" class="w-full bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5"></textarea>
+      <div class="flex flex-wrap items-center gap-3 mt-2">
+        <button type="button" id="ev-parse-btn" onclick="parseEventText()" class="bg-yellow-500 text-black font-bold rounded px-4 py-1.5">読み取る</button>
+        <span id="ev-parse-msg" class="text-xs text-gray-300" role="status"></span>
+      </div>
+    </div>
     <form id="ev-form" class="grid md:grid-cols-2 gap-2 text-sm" onsubmit="saveEvent(event)">
       <input type="hidden" id="ev-id">
       <input id="ev-title" required placeholder="タイトル" class="md:col-span-2 bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
@@ -145,6 +154,40 @@ function editEvent(id) {
   $('ev-info').value = e.info_url || ''; $('ev-desc').value = e.description || ''; $('ev-pub').checked = e.is_published;
   $('ev-form').scrollIntoView({ behavior: 'smooth' });
 }
+// 貼り付けた告知文を parse-event 関数で読み取り、フォームに入れる（保存はしない）
+async function parseEventText() {
+  const text = $('ev-paste').value.trim();
+  const msg = $('ev-parse-msg'), btn = $('ev-parse-btn');
+  if (!text) { msg.textContent = '告知文を貼り付けてください。'; return; }
+  btn.disabled = true; btn.classList.add('opacity-50'); msg.textContent = '読み取り中...（10秒ほどかかります）';
+  try {
+    const { data, error } = await sbClient.functions.invoke('parse-event', { body: { text } });
+    if (error) {
+      let detail = error.message;
+      try { detail = (await error.context.json()).error || detail; } catch (_) {}
+      msg.textContent = '⚠️ ' + detail; return;
+    }
+    fillEventForm(data.event);
+    msg.textContent = '✅ 読み取りました。内容を確認して保存してください。' + (data.event.notes ? ' 注意：' + data.event.notes : '');
+  } catch (e) {
+    msg.textContent = '⚠️ 通信に失敗しました: ' + e.message;
+  } finally {
+    btn.disabled = false; btn.classList.remove('opacity-50');
+  }
+}
+function fillEventForm(e) {
+  resetEventForm();
+  $('ev-title').value = e.title || '';
+  const safeLocal = d => (d && !isNaN(new Date(d))) ? toLocalInput(d) : '';
+  $('ev-start').value = safeLocal(e.starts_at);
+  $('ev-end').value = safeLocal(e.ends_at);
+  $('ev-loc').value = e.location || '';
+  $('ev-tags').value = (e.tags || []).join(', ');
+  $('ev-apply').value = /^https?:\/\//i.test(e.apply_url || '') ? e.apply_url : '';
+  $('ev-info').value = /^https?:\/\//i.test(e.info_url || '') ? e.info_url : '';
+  $('ev-desc').value = e.description || '';
+}
+
 async function saveEvent(ev) {
   ev.preventDefault();
   const { error } = await sbClient.rpc('admin_save_event', {
