@@ -3,223 +3,238 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>メンバー一覧 - Founder Quest</title>
+<title>メンバー | GEC ポータル</title>
+<meta name="description" content="GECメンバーを、フェーズ・関心テーマ・スキル・GLOBISの期と校から探せます。">
+<meta property="og:title" content="メンバー | GEC ポータル">
+<meta property="og:description" content="近い挑戦をしている仲間を探そう。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Barlow:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="data/characters.js"></script>
 <style>
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;padding:0;font-family:'Noto Sans JP',sans-serif;color:#fff;background:#06091a;min-height:100vh}
-.gec-card{background:rgba(255,255,255,0.05);backdrop-filter:blur(10px);border:1px solid rgba(96,165,250,0.15);border-radius:16px}
-.gec-logo{display:flex;align-items:center;gap:10px;justify-content:center;padding:18px 0}
-.gec-logo-mark{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:24px;height:24px}
-.gec-logo-mark span{display:block;background:#fff;border-radius:2px}
-.gec-logo-text{font-family:'Barlow',sans-serif;font-weight:800;font-size:1.2rem;letter-spacing:0.08em;color:#fff;line-height:1}
-.rpg-input{width:100%;background:rgba(255,255,255,0.06);border:1.5px solid rgba(96,165,250,0.25);border-radius:12px;color:#fff;font-family:'Noto Sans JP',sans-serif;font-size:0.95rem;padding:11px 16px}
-.rpg-input:focus{outline:none;border-color:#3b82f6}
-select.rpg-input{color-scheme:dark}
-.member-card{text-decoration:none;color:inherit;display:block;transition:transform 0.15s}
-.member-card:hover{transform:translateY(-2px)}
-.interest-chip{background:rgba(255,255,255,0.04);border:1.5px solid rgba(96,165,250,0.2);color:rgba(255,255,255,0.65);border-radius:50px;padding:6px 13px;font-family:'Noto Sans JP',sans-serif;font-size:0.78rem;cursor:pointer;transition:all 0.18s;-webkit-tap-highlight-color:transparent}
-.interest-chip.selected{background:rgba(37,99,235,0.25);border-color:#60a5fa;color:#fff}
-.hidden{display:none!important}
+.page-head{background:var(--kv);padding:32px 0 24px}
+.page-head .container{display:flex;flex-direction:column;gap:16px}
+.page-head h1{font-size:26px;line-height:1.4;font-weight:900}
+.page-head .lead{display:none;margin:0;font-size:16px;line-height:1.75;color:var(--muted)}
+.layout{padding-top:16px;padding-bottom:56px;display:flex;flex-direction:column;gap:16px}
+.phases{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;margin-right:-16px;padding-right:16px}
+.phase{flex-shrink:0;min-height:44px;padding:0 16px;background:#fff;color:var(--ink);border:1px solid var(--charcoal);border-radius:9999px;font-size:14px;font-family:inherit;cursor:pointer}
+.phase[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.count{font-size:14px;color:var(--muted)}.count strong{font-size:18px;color:var(--ink)}
+.filters{padding:16px;background:var(--raised);border-radius:4px;display:flex;flex-direction:column;gap:14px}
+.filters .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--navy)}
+.sort-pc{display:none}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+.mem{display:flex;gap:14px;padding:16px;background:var(--raised);border-radius:4px;color:var(--ink);text-decoration:none;min-width:0}
+.mem:hover{color:var(--ink);background:#eeeeeb}
+.mem-ava{width:52px;height:52px;flex-shrink:0;border-radius:9999px;background:var(--kv);border:1px solid var(--charcoal);display:inline-flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;overflow:hidden}
+.mem-ava img{width:100%;height:100%;object-fit:cover}
+.mem-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.mem-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mem-body strong{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mem-lv{font-size:13px;font-weight:700;color:var(--navy);flex-shrink:0}
+.mem-sub{font-size:12px;color:var(--muted)}
+.mem-themes{font-size:13px;line-height:1.5}
+.mem-skill{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.recent{font-size:12px;font-weight:700;padding:1px 8px;border:1px solid var(--navy);color:var(--navy);border-radius:9999px;flex-shrink:0}
+.more{align-self:center}
+@media (min-width:900px){
+  .page-head{padding:48px 0}
+  .page-head .container{flex-direction:row;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap}
+  .page-head h1{font-size:40px;line-height:1.3}
+  .page-head .lead{display:block}
+  .page-head .search{flex:0 1 480px}
+  .page-head .search .input{height:52px;padding:0 16px}
+  .layout{padding-top:40px;padding-bottom:96px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:48px;align-items:start}
+  .side{display:flex;flex-direction:column;gap:28px;position:sticky;top:100px}
+  .phases{flex-wrap:wrap;overflow:visible;margin-right:0;padding-right:0}
+  .phase{padding:0 14px}
+  #toggle-filter{display:none}
+  #filters{display:flex!important;padding:0;background:none}
+  .sort-sp{display:none}.sort-pc{display:flex;align-items:center;gap:8px}
+  .sort-pc label{font-size:14px;font-weight:700}.sort-pc .input{height:44px;width:auto;font-size:15px}
+  .count{font-size:15px}.count strong{font-size:22px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+  .mem{flex-direction:column;gap:10px;padding:20px}
+  .mem-ava{width:56px;height:56px}
+  .mem-body strong{font-size:17px}
+}
 </style>
 </head>
 <body>
 
-<a href="portal.html" title="GECポータルへ" style="text-decoration:none;color:inherit" class="gec-logo"><div class="gec-logo-mark"><span></span><span></span><span></span><span></span></div><div class="gec-logo-text">GEC · FOUNDER QUEST</div></a>
-
-<div id="members-content" class="hidden" style="max-width:720px;margin:0 auto;padding:0 20px 60px">
-  <a href="index.html?openRoom=1" style="display:inline-flex;align-items:center;gap:4px;color:rgba(255,255,255,0.5);font-size:0.82rem;text-decoration:none;margin-bottom:12px">← マイルームに戻る</a>
-  <h1 style="font-size:1.2rem;font-weight:900;text-align:center;margin-bottom:16px">🗺️ メンバー一覧</h1>
-
-  <input id="search" type="text" placeholder="ニックネーム・スキル・目標・プロフィール・GLOBIS期/入学年で検索..." class="rpg-input" style="margin-bottom:10px" oninput="renderList()">
-
-  <div style="margin-bottom:10px">
-    <label style="display:block;font-size:0.72rem;color:rgba(255,255,255,0.4);margin-bottom:6px">フェーズで絞り込み</label>
-    <select id="stage-filter" class="rpg-input" style="font-size:0.85rem" onchange="renderList()">
-      <option value="">すべて</option>
-      <option value="interested">起業に興味がある</option>
-      <option value="preparing">起業準備中</option>
-      <option value="side">副業・個人活動をしている</option>
-      <option value="founded">すでに起業している</option>
-      <option value="corporate">新規事業に関わっている</option>
-    </select>
-  </div>
-
-  <div style="margin-bottom:16px">
-    <label style="display:block;font-size:0.72rem;color:rgba(255,255,255,0.4);margin-bottom:6px">関心テーマで絞り込み（複数選択可）</label>
-    <div id="interest-filter-chips" style="display:flex;flex-wrap:wrap;gap:6px">
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="education">教育</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="local">地域</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="tech">テクノロジー</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="health">医療・福祉</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="env">環境</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="community">コミュニティ</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="ent">エンタメ</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="food">食</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="work">働き方</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="saas">SaaS・ソフトウェア</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="d2c">D2C・EC</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="fintech">フィンテック</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="global">海外展開</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="funding">資金調達・投資</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="deeptech">ディープテック</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="social">ソーシャルビジネス</button>
-      <button class="interest-chip" onclick="toggleInterestFilter(this)" data-value="manufacturing">ものづくり</button>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="portal.html" aria-label="GEC トップへ"><img src="assets/gec-logo.png" alt="GEC GLOBIS ENTREPRENEURS CLUB"></a>
+    <nav class="nav-pc" aria-label="メインメニュー">
+      <a href="portal.html#events">イベント</a>
+      <a href="members.html" aria-current="page">メンバー</a>
+      <a href="portal.html#about">GECとは</a>
+      <a href="index.html">起業家タイプ診断</a>
+    </nav>
+    <div class="head-actions">
+      <a id="head-avatar" class="avatar hidden" href="index.html?openRoom=1" aria-label="マイルーム"><span id="head-avatar-initial">G</span></a>
+      <a id="head-login" class="btn btn-outline btn-sm" href="index.html?openRoom=1">ログイン</a>
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav-sp" aria-label="メニューを開く">
+        <svg id="ico-open" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+        <svg id="ico-close" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
     </div>
   </div>
+  <nav id="nav-sp" class="nav-sp hidden" aria-label="メインメニュー（スマホ）">
+    <a class="item" href="portal.html#events">イベント<span>EVENTS</span></a>
+    <a class="item" href="members.html" aria-current="page">メンバー<span>MEMBERS</span></a>
+    <a class="item" href="portal.html#about">GECとは<span>ABOUT</span></a>
+    <a class="item" href="index.html">起業家タイプ診断<span>FOUNDER QUEST</span></a>
+    <a id="nav-sp-cta" class="btn btn-primary" href="index.html?openRoom=1">Googleでログイン</a>
+  </nav>
+</header>
 
-  <label style="display:flex;align-items:center;gap:6px;margin-bottom:16px;font-size:0.78rem;color:rgba(255,255,255,0.55);cursor:pointer">
-    <input type="checkbox" id="show-anonymous" onchange="renderList()">
-    アカウント未登録（匿名診断）も表示する
-  </label>
-
-  <div id="status" style="text-align:center;color:rgba(255,255,255,0.5);font-size:0.9rem;padding:20px 0"></div>
-
-  <div id="grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));gap:12px"></div>
-</div>
-
-<script>
-const STAGE_LABELS = {
-  interested: '興味あり', preparing: '準備中', side: '副業・個人活動',
-  founded: '起業済み', corporate: '新規事業'
-};
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-}
-
-let allMembers = [];
-let interestFilter = [];
-let levelByUser = {};
-let lastActiveByUser = {};
-let sbClient = null;
-
-async function init() {
-  if (typeof SUPABASE_URL === 'undefined' || typeof SUPABASE_ANON_KEY === 'undefined') {
-    document.getElementById('status').textContent = '⚠️ config.js が見つからないか未設定です。';
-    document.getElementById('members-content').classList.remove('hidden');
-    return;
-  }
-  // メンバー一覧は公開ページのため、ログインの有無に関わらず閲覧できる。
-  sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  document.getElementById('members-content').classList.remove('hidden');
-  loadMembers();
-}
-
-function toggleInterestFilter(btn) {
-  const v = btn.dataset.value;
-  if (btn.classList.contains('selected')) {
-    btn.classList.remove('selected');
-    interestFilter = interestFilter.filter(i => i !== v);
-  } else {
-    btn.classList.add('selected');
-    interestFilter.push(v);
-  }
-  renderList();
-}
-
-async function loadMembers() {
-  const statusEl = document.getElementById('status');
-  statusEl.textContent = '読み込み中...';
-
-  try {
-    const { data, error } = await sbClient
-      .from('public_profiles')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(300);
-
-    if (error) {
-      statusEl.textContent = '⚠️ 取得エラー: ' + error.message;
-      return;
-    }
-    // 同じアカウントで再診断すると行が追加されるだけなので、
-    // user_idごとに最新(created_at降順の先頭)だけ残す。匿名行(user_id無し)は名寄せできないためそのまま残す。
-    const seenUserIds = new Set();
-    allMembers = (data || []).filter(m => {
-      if (!m.user_id) return true;
-      if (seenUserIds.has(m.user_id)) return false;
-      seenUserIds.add(m.user_id);
-      return true;
-    });
-    // Lvは補助情報なので、取得に失敗しても一覧自体は表示する(未取得ならLv.1扱い)
-    try {
-      const userIds = allMembers.map(m => m.user_id).filter(Boolean);
-      if (userIds.length) {
-        const { data: lv, error: lvErr } = await sbClient.rpc('get_public_levels', { p_user_ids: userIds });
-        if (lvErr) console.error('get_public_levels error:', lvErr);
-        else {
-          levelByUser = Object.fromEntries((lv || []).map(r => [r.user_id, r.level]));
-          lastActiveByUser = Object.fromEntries((lv || []).filter(r => r.last_active_at).map(r => [r.user_id, r.last_active_at]));
-        }
-      }
-    } catch (lvEx) {
-      console.error('level fetch failed:', lvEx);
-    }
-    statusEl.textContent = '';
-    renderList();
-  } catch (e) {
-    console.error(e);
-    statusEl.textContent = '⚠️ 通信に失敗しました。';
-  }
-}
-
-function renderList() {
-  const q = document.getElementById('search').value.trim().toLowerCase();
-  const showAnonymous = document.getElementById('show-anonymous').checked;
-  const stageFilterVal = document.getElementById('stage-filter').value;
-
-  let rows = allMembers;
-  if (!showAnonymous) rows = rows.filter(m => m.user_id);
-  if (q) rows = rows.filter(m =>
-    (m.nickname || '').toLowerCase().includes(q) ||
-    (m.skills || '').toLowerCase().includes(q) ||
-    (m.goal || '').toLowerCase().includes(q) ||
-    (m.bio || '').toLowerCase().includes(q) ||
-    (m.globis_campus || '').toLowerCase().includes(q) ||
-    String(m.globis_enrollment_year ?? '').includes(q)
-  );
-  if (stageFilterVal) rows = rows.filter(m => m.stage === stageFilterVal);
-  if (interestFilter.length) rows = rows.filter(m => (m.interests || []).some(i => interestFilter.includes(i)));
-
-  document.getElementById('grid').innerHTML = rows.map(m => {
-    const c = CHARACTERS[m.main_character] || { name: m.main_character, entrepreneurType: '', emoji: '❓', strengths: [], weaknesses: [], compatibleCharacters: [] };
-    const sub = m.sub_character ? CHARACTERS[m.sub_character] : null;
-    const avatar = m.character_image
-      ? `<img src="${m.character_image}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:8px" alt="">`
-      : `<div style="font-size:2.4rem;text-align:center;margin-bottom:8px">${c.emoji}</div>`;
-    const stageLabel = m.stage ? STAGE_LABELS[m.stage] || m.stage : '';
-    const infoLine = (label, text) => text ? `<div style="font-size:0.68rem;color:rgba(255,255,255,0.55);margin-top:5px;line-height:1.4"><span style="color:#60a5fa;font-weight:700">${label}</span> ${escapeHtml(text)}</div>` : '';
-    return `<a class="member-card gec-card" style="padding:14px;text-align:center" href="profile.html?id=${encodeURIComponent(m.id)}">
-      ${avatar}
-      <div style="font-size:0.85rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.nickname) || '???'}</div>
-      <div style="font-size:0.7rem;color:rgba(255,255,255,0.45)">${m.user_id ? `<span style="color:#fbbf24;font-weight:700">Lv.${levelByUser[m.user_id] || 1}</span> ` : ''}${c.name}${m.is_hybrid ? ' ✨' : ''}${!m.user_id ? ' ・匿名' : ''}${m.facebook_url ? ' ・📘' : ''}</div>
-      <div style="text-align:left">
-      ${sub ? infoLine('サブ:', `${sub.emoji} ${sub.name}（${sub.entrepreneurType}）`) : ''}
-      ${infoLine('強み:', (c.strengths || []).join('、'))}
-      ${infoLine('伸びしろ:', (c.weaknesses || []).join('、'))}
-      ${infoLine('相性の良い仲間:', (c.compatibleCharacters || []).join('、'))}
-      ${m.user_id && lastActiveByUser[m.user_id] ? infoLine('🕐 最終ログイン:', new Date(lastActiveByUser[m.user_id]).toLocaleDateString('ja-JP')) : ''}
-      ${infoLine('🎓', [m.globis_enrollment_year != null ? `${m.globis_enrollment_year}期` : '', m.globis_campus || ''].filter(Boolean).join(' 　'))}
-      ${stageLabel ? infoLine('📍', stageLabel) : ''}
-      ${infoLine('🛠️', m.skills)}
-      ${infoLine('🎯', m.goal)}
-      ${m.bio ? `<div style="font-size:0.66rem;color:rgba(255,255,255,0.5);margin-top:5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="${escapeHtml(m.bio)}"><span style="color:#60a5fa;font-weight:700">📝</span> ${escapeHtml(m.bio)}</div>` : ''}
+<main>
+  <section class="page-head">
+    <div class="container">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p class="eyebrow">MEMBERS</p>
+        <h1>メンバー</h1>
+        <p class="lead">フェーズや関心テーマから、近い挑戦をしている仲間を探せます。</p>
       </div>
-      <div style="font-size:0.6rem;color:rgba(255,255,255,0.3);font-family:monospace;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${m.id}">${m.id.slice(0, 8)}</div>
-    </a>`;
-  }).join('');
+      <div class="field search">
+        <label for="q">キーワードで探す</label>
+        <input id="q" class="input" type="search" placeholder="ニックネーム・スキル・目標・自己紹介・GLOBIS期/校">
+      </div>
+    </div>
+  </section>
 
-  if (!rows.length) {
-    document.getElementById('grid').innerHTML = `<div style="grid-column:1/-1;text-align:center;color:rgba(255,255,255,0.4);font-size:0.85rem;padding:20px 0">該当するメンバーが見つかりません</div>`;
-  }
+  <div class="container layout">
+    <aside class="side" aria-label="絞り込み">
+      <div class="field">
+        <span id="phase-label" style="font-size:14px;font-weight:700" class="sort-pc-only">フェーズ</span>
+        <div class="phases" role="group" aria-labelledby="phase-label" id="phases"></div>
+      </div>
+      <div class="bar sort-sp">
+        <span class="count"><strong id="count-sp">—</strong> 名</span>
+        <button type="button" id="toggle-filter" class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="filters">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>詳しく絞り込む
+        </button>
+      </div>
+      <div id="filters" class="filters hidden">
+        <div class="field"><label for="f-theme">関心テーマ</label><select id="f-theme" class="input"><option value="">すべて（17テーマ）</option></select></div>
+        <div class="two">
+          <div class="field"><label for="f-year">GLOBIS 期</label><select id="f-year" class="input"><option value="">すべて</option></select></div>
+          <div class="field"><label for="f-campus">校</label><select id="f-campus" class="input"><option value="">すべて</option></select></div>
+        </div>
+        <div class="field sort-sp"><label for="f-sort-sp">並び順</label><select id="f-sort-sp" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="active">最近ログインした順</option></select></div>
+        <label class="check"><input type="checkbox" id="f-anon">アカウント未登録（匿名診断）も表示</label>
+        <button type="button" id="close-filter" class="btn btn-primary sort-sp">この条件で表示</button>
+      </div>
+    </aside>
+
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div class="bar sort-pc">
+        <span class="count"><strong id="count-pc">—</strong> 名のメンバー</span>
+        <div class="sort-pc"><label for="f-sort">並び順</label><select id="f-sort" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="active">最近ログインした順</option></select></div>
+      </div>
+      <div id="grid" class="grid"><div class="empty">読み込み中...</div></div>
+      <button type="button" id="more" class="btn btn-outline more hidden">さらに表示</button>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <img src="assets/gec-logo.png" alt="GEC GLOBIS ENTREPRENEURS CLUB">
+    <p>© GLOBIS Entrepreneurs Club</p>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script>
+const PAGE=24;
+const PHASES=[['','すべて'],...Object.entries(STAGE_LABELS)];
+let all=[], levelBy={}, activeBy={}, phase='', shown=PAGE;
+const $=id=>document.getElementById(id);
+
+$('phases').innerHTML=PHASES.map(([v,l])=>`<button type="button" class="phase" data-v="${v}" aria-pressed="${v===''}">${esc(l)}</button>`).join('');
+$('phases').addEventListener('click',e=>{const b=e.target.closest('.phase');if(!b)return;phase=b.dataset.v;[...$('phases').children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));reset()});
+$('f-theme').insertAdjacentHTML('beforeend',Object.entries(INTEREST_LABELS).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join(''));
+$('toggle-filter').addEventListener('click',()=>{const open=$('filters').classList.toggle('hidden')===false;$('toggle-filter').setAttribute('aria-expanded',String(open))});
+$('close-filter').addEventListener('click',()=>{$('filters').classList.add('hidden');$('toggle-filter').setAttribute('aria-expanded','false')});
+// PC用とスマホ用の並び順を同期
+$('f-sort').addEventListener('change',()=>{$('f-sort-sp').value=$('f-sort').value;reset()});
+$('f-sort-sp').addEventListener('change',()=>{$('f-sort').value=$('f-sort-sp').value;reset()});
+['q','f-theme','f-year','f-campus','f-anon'].forEach(id=>$(id).addEventListener(id==='q'?'input':'change',reset));
+$('more').addEventListener('click',()=>{shown+=PAGE;render()});
+function reset(){shown=PAGE;render()}
+
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(), theme=$('f-theme').value, year=$('f-year').value, campus=$('f-campus').value;
+  let rows=all.filter(m=>$('f-anon').checked||m.user_id);
+  if(phase)rows=rows.filter(m=>m.stage===phase);
+  if(theme)rows=rows.filter(m=>(m.interests||[]).includes(theme));
+  if(year)rows=rows.filter(m=>String(m.globis_enrollment_year)===year);
+  if(campus)rows=rows.filter(m=>m.globis_campus===campus);
+  if(q)rows=rows.filter(m=>[m.nickname,m.skills,m.goal,m.bio,m.globis_campus,m.globis_enrollment_year].some(v=>String(v??'').toLowerCase().includes(q)));
+  const sort=$('f-sort').value;
+  if(sort==='level')rows=[...rows].sort((a,b)=>(levelBy[b.user_id]||0)-(levelBy[a.user_id]||0));
+  if(sort==='active')rows=[...rows].sort((a,b)=>new Date(activeBy[b.user_id]||0)-new Date(activeBy[a.user_id]||0));
+  return rows;
 }
 
-init();
+function card(m){
+  const c=CHARACTERS[m.main_character]||{};
+  const img=safeImg(m.character_image);
+  const ava=img?`<img src="${esc(img)}" alt="">`:esc(c.emoji||(m.nickname||'?').slice(0,1));
+  const globis=[m.globis_enrollment_year!=null?`${m.globis_enrollment_year}期`:'',m.globis_campus||''].filter(Boolean).join(' ');
+  const themes=(m.interests||[]).map(k=>INTEREST_LABELS[k]).filter(Boolean).slice(0,3).join('・');
+  const last=activeBy[m.user_id];
+  const recent=last&&(Date.now()-new Date(last))<30*86400000;
+  return `<a class="mem" href="profile.html?id=${encodeURIComponent(m.id)}">
+    <span class="mem-ava">${ava}</span>
+    <div class="mem-body">
+      <div class="mem-row"><strong>${esc(m.nickname)||'???'}</strong>${m.user_id?`<span class="mem-lv">Lv ${levelBy[m.user_id]||1}</span>`:'<span class="mem-sub">匿名診断</span>'}</div>
+      <div class="mem-row" style="justify-content:flex-start">${STAGE_LABELS[m.stage]?`<span class="badge">${esc(STAGE_LABELS[m.stage])}</span>`:''}${globis?`<span class="mem-sub">${esc(globis)}</span>`:''}</div>
+      ${c.name?`<span class="mem-sub">${esc(c.name)}${c.entrepreneurType?'（'+esc(c.entrepreneurType)+'）':''}</span>`:''}
+      ${themes?`<span class="mem-themes">${esc(themes)}</span>`:''}
+      ${m.skills||recent?`<div class="mem-row">${m.skills?`<span class="mem-skill">スキル：${esc(m.skills)}</span>`:'<span></span>'}${recent?'<span class="recent">最近アクティブ</span>':''}</div>`:''}
+    </div></a>`;
+}
+
+function render(){
+  const rows=filtered();
+  $('count-sp').textContent=$('count-pc').textContent=rows.length;
+  $('grid').innerHTML=rows.length?rows.slice(0,shown).map(card).join(''):'<div class="empty" style="grid-column:1/-1">条件に合うメンバーが見つかりません。条件を減らしてみてください。</div>';
+  $('more').classList.toggle('hidden',rows.length<=shown);
+}
+
+(async function(){
+  if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined'){$('grid').innerHTML='<div class="empty">設定が読み込めませんでした。</div>';return}
+  const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const session=await applyLoginState(sb);
+  const {data,error}=await sb.from('public_profiles').select('*').order('created_at',{ascending:false}).limit(300);
+  if(error){$('grid').innerHTML='<div class="empty">メンバーを読み込めませんでした。</div>';return}
+  // 同じアカウントで再診断すると行が増えるので、user_idごとに最新だけ残す。匿名行は名寄せできないので残す。
+  const seen=new Set();
+  all=(data||[]).filter(m=>!m.user_id||(!seen.has(m.user_id)&&seen.add(m.user_id)));
+  if(session){const me=all.find(m=>m.user_id===session.user.id);if(me)setHeaderInitial(me.nickname)}
+  const years=[...new Set(all.map(m=>m.globis_enrollment_year).filter(v=>v!=null))].sort((a,b)=>b-a);
+  const campuses=[...new Set(all.map(m=>m.globis_campus).filter(Boolean))].sort();
+  $('f-year').insertAdjacentHTML('beforeend',years.map(y=>`<option value="${y}">${y}期</option>`).join(''));
+  $('f-campus').insertAdjacentHTML('beforeend',campuses.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''));
+  // Lvと最終ログインは補助情報。取れなくても一覧は出す。
+  try{
+    const ids=all.map(m=>m.user_id).filter(Boolean);
+    if(ids.length){
+      const {data:lv}=await sb.rpc('get_public_levels',{p_user_ids:ids});
+      (lv||[]).forEach(r=>{levelBy[r.user_id]=r.level;if(r.last_active_at)activeBy[r.user_id]=r.last_active_at});
+    }
+  }catch(_){}
+  render();
+})();
 </script>
 </body>
 </html>

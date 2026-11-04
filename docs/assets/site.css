@@ -1,0 +1,60 @@
+/* GECサイト共通: デザイントークン・ヘッダー・フッター・ボタン（members / profile で使用） */
+:root{
+  --navy:#002c50;--charcoal:#373736;--sky:#659dd8;--kv:#ececec;
+  --surface:#ffffff;--raised:#f5f5f3;--ink:#120202;--muted:#373736;
+  --night:#00001a;--night-raised:#111f3a;--night-muted:#a4afc3;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font-family:'Noto Sans JP','Hiragino Sans','Yu Gothic',system-ui,sans-serif}
+a{color:var(--navy)}a:hover{color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.hidden{display:none!important}
+.container{width:100%;max-width:1296px;margin:0 auto;padding:0 16px}
+.eyebrow{margin:0;font-size:12px;font-weight:500;letter-spacing:.24em;color:var(--muted)}
+h1,h2,h3{margin:0}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:4px;font-size:15px;font-weight:700;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit;background:none;color:inherit}
+.btn-primary{background:var(--navy);color:#fff}.btn-primary:hover{color:#fff;background:#00213c}
+.btn-outline{background:#fff;color:var(--ink);border-color:var(--charcoal)}.btn-outline:hover{color:var(--ink);background:var(--raised)}
+.btn-sky{background:var(--sky);color:var(--night)}.btn-sky:hover{color:var(--night);background:#7eaee0}
+.btn-sm{min-height:44px;font-size:14px;padding:0 14px}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 10px;background:var(--navy);color:#fff;border-radius:9999px}
+.chip{font-size:13px;padding:4px 12px;border:1px solid var(--charcoal);border-radius:9999px}
+.chip-soft{font-size:13px;padding:4px 12px;background:var(--raised);border-radius:9999px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.field legend{font-size:14px;font-weight:700}
+.input{height:48px;padding:0 12px;border:1px solid var(--charcoal);border-radius:4px;font-size:16px;font-family:inherit;color:var(--ink);background:#fff;width:100%}
+.empty{padding:24px 16px;background:var(--raised);border-radius:4px;font-size:15px;line-height:1.7;color:var(--muted)}
+
+/* header */
+.site-header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--kv)}
+.site-header .container{height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-right:8px}
+.logo{display:flex;align-items:center;min-height:44px}.logo img{height:32px;width:auto;display:block}
+.nav-pc{display:none;gap:4px;align-items:center}
+.nav-pc a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:15px;font-weight:700;color:var(--ink);text-decoration:none;border-bottom:3px solid transparent}
+.nav-pc a:hover{color:var(--navy)}
+.nav-pc a[aria-current="page"]{border-bottom-color:var(--navy)}
+.head-actions{display:flex;align-items:center;gap:4px}
+.avatar{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.avatar span{width:32px;height:32px;border-radius:9999px;background:var(--navy);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.menu-btn{width:44px;height:44px;border:0;background:transparent;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.nav-sp{background:#fff;padding:8px 16px 24px;border-bottom:1px solid var(--kv);display:flex;flex-direction:column}
+.nav-sp a.item{display:flex;align-items:center;justify-content:space-between;min-height:56px;border-bottom:1px solid var(--kv);font-size:17px;font-weight:700;color:var(--ink);text-decoration:none}
+.nav-sp a.item span{font-size:12px;font-weight:500;letter-spacing:.2em;color:var(--muted)}
+.nav-sp .btn{margin-top:16px}
+
+/* footer */
+.site-footer{border-top:1px solid var(--kv);padding:32px 0}
+.site-footer .container{display:flex;flex-direction:column;gap:16px}
+.site-footer img{height:40px;width:auto;align-self:flex-start}
+.site-footer p{margin:0;font-size:12px;color:var(--muted)}
+
+@media (min-width:900px){
+  .container{padding:0 48px}
+  .site-header .container{height:76px;padding-right:48px}
+  .logo img{height:40px}
+  .nav-pc{display:flex}
+  .menu-btn,.nav-sp{display:none!important}
+  .site-footer{padding:40px 0}
+  .site-footer .container{flex-direction:row;justify-content:space-between;align-items:center}
+  .site-footer img{height:44px}
+}

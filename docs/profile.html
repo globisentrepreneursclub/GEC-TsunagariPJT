@@ -3,281 +3,272 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>マイページ - Founder Quest</title>
+<title>プロフィール | GEC ポータル</title>
+<meta name="description" content="GECメンバーのプロフィールと起業家タイプ診断の結果。">
+<meta property="og:title" content="プロフィール | GEC ポータル">
+<meta property="og:description" content="GECメンバーのプロフィールと起業家タイプ診断の結果。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Barlow:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="data/characters.js"></script>
 <style>
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;padding:0;font-family:'Noto Sans JP',sans-serif;color:#fff;background:#06091a;min-height:100vh}
-.gec-card{background:rgba(255,255,255,0.05);backdrop-filter:blur(10px);border:1px solid rgba(96,165,250,0.15);border-radius:16px}
-.gec-card-blue{background:rgba(37,99,235,0.12);border:1px solid rgba(96,165,250,0.3);border-radius:16px}
-.sec-chip{font-size:0.72rem;font-weight:700;letter-spacing:0.12em;color:#60a5fa;background:rgba(37,99,235,0.15);border:1px solid rgba(96,165,250,0.25);border-radius:20px;padding:4px 14px;display:inline-block}
-.status-bar{height:7px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden}
-.status-fill{height:100%;border-radius:4px}
-.btn-primary{display:inline-block;background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;font-weight:700;font-family:'Noto Sans JP',sans-serif;font-size:1rem;border:none;border-radius:50px;padding:14px 28px;cursor:pointer;text-decoration:none}
-.gec-logo{display:flex;align-items:center;gap:10px;justify-content:center;padding:18px 0}
-.gec-logo-mark{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:24px;height:24px}
-.gec-logo-mark span{display:block;background:#fff;border-radius:2px}
-.gec-logo-text{font-family:'Barlow',sans-serif;font-weight:800;font-size:1.2rem;letter-spacing:0.08em;color:#fff;line-height:1}
-.hidden{display:none!important}
+.crumb{padding:8px 0}
+.crumb a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:13px;font-weight:700;text-decoration:none}
+.status-msg{padding:40px 0 80px}
+.hero{display:flex;flex-direction:column;gap:16px;padding-top:8px}
+.who{display:flex;gap:16px;align-items:center}
+.ava{width:88px;height:88px;flex-shrink:0;border-radius:9999px;background:var(--kv);border:1px solid var(--charcoal);display:inline-flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;overflow:hidden}
+.ava img{width:100%;height:100%;object-fit:cover}
+.who-body{display:flex;flex-direction:column;gap:6px;min-width:0}
+.who h1{font-size:26px;line-height:1.3;font-weight:900;overflow-wrap:anywhere}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sub{font-size:13px;color:var(--muted)}
+.recent{align-self:flex-start;font-size:12px;font-weight:700;padding:1px 8px;border:1px solid var(--navy);color:var(--navy);border-radius:9999px}
+.lv-box{padding:16px;background:var(--raised);border-radius:4px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lv-box b{font-size:32px;line-height:1;font-weight:500;color:var(--navy)}
+.lv-box span{font-size:13px;color:var(--muted)}
+.owner{border:2px solid var(--navy);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.owner strong{font-size:15px}.owner span{font-size:13px;line-height:1.6;color:var(--muted)}
+.actions{display:flex;flex-direction:column;gap:12px}
+.block{padding-top:40px;display:flex;flex-direction:column;gap:12px}
+.block h2{font-size:18px;line-height:1.5;font-weight:700}
+.block .eyebrow{font-weight:700}
+.text{margin:0;font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.text.muted{font-size:15px;color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.label{font-size:14px;font-weight:700}
+.night{margin-top:40px;background:var(--night);color:#fff;padding:32px 0}
+.night .container{display:flex;flex-direction:column;gap:20px}
+.night .eyebrow{color:var(--sky)}
+.fq-head{display:flex;gap:16px;align-items:center}
+.fq-img{width:112px;height:112px;flex-shrink:0;border-radius:24px;background:#080e28;border:1px solid var(--night-raised);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden}
+.fq-img img{width:100%;height:100%;object-fit:cover}
+.fq-head div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fq-head small{font-size:12px;color:var(--night-muted)}
+.fq-head strong{font-size:20px;line-height:1.4}
+.fq-head span{font-size:13px;color:var(--night-muted)}
+.params{display:flex;flex-direction:column;gap:8px}
+.param{display:flex;align-items:center;gap:10px}
+.param span{width:84px;flex-shrink:0;font-size:12px;color:var(--night-muted)}
+.param .track{flex:1;height:6px;background:var(--night-raised);border-radius:9999px;overflow:hidden}
+.param .fill{height:100%;background:var(--sky);border-radius:9999px}
+.param b{width:24px;text-align:right;font-size:12px;font-weight:700}
+.sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sw div{background:var(--night-raised);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.sw small{font-size:12px;font-weight:700;color:var(--sky)}
+.sw p{margin:0;font-size:13px;line-height:1.6}
+.compat{display:flex;gap:8px;flex-wrap:wrap}
+.compat span{font-size:13px;padding:4px 12px;border:1px solid var(--night-muted);border-radius:9999px}
+.share{padding:40px 0 56px;display:flex;flex-direction:column;gap:12px}
+.share .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.share-msg{font-size:13px;color:var(--muted);min-height:1.2em}
+@media (min-width:900px){
+  .main-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 64px;align-items:start}
+  .who h1{font-size:36px}
+  .ava{width:112px;height:112px;font-size:44px}
+  .actions{flex-direction:row}.actions .btn{flex:1}
+  .night{margin-top:64px;padding:64px 0}
+  .night .container{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 64px;align-items:start}
+  .share .grid4{max-width:560px}
+}
 </style>
 </head>
 <body>
 
-<a href="portal.html" title="GECポータルへ" style="text-decoration:none;color:inherit" class="gec-logo"><div class="gec-logo-mark"><span></span><span></span><span></span><span></span></div><div class="gec-logo-text">GEC · FOUNDER QUEST</div></a>
-
-<div id="page-content" class="hidden" style="max-width:440px;margin:0 auto;padding:12px 20px 60px">
-
-  <a href="members.html" style="display:inline-flex;align-items:center;gap:4px;color:rgba(255,255,255,0.5);font-size:0.82rem;text-decoration:none;margin-bottom:12px">← メンバー一覧に戻る</a>
-
-  <div id="status" style="text-align:center;color:rgba(255,255,255,0.5);font-size:0.9rem;padding:40px 0"></div>
-
-  <div id="profile-body" class="hidden">
-    <div id="owner-badge" class="hidden" style="text-align:center;margin-bottom:14px">
-      <span class="sec-chip">⭐ あなたのマイページです</span>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="portal.html" aria-label="GEC トップへ"><img src="assets/gec-logo.png" alt="GEC GLOBIS ENTREPRENEURS CLUB"></a>
+    <nav class="nav-pc" aria-label="メインメニュー">
+      <a href="portal.html#events">イベント</a>
+      <a href="members.html" aria-current="page">メンバー</a>
+      <a href="portal.html#about">GECとは</a>
+      <a href="index.html">起業家タイプ診断</a>
+    </nav>
+    <div class="head-actions">
+      <a id="head-avatar" class="avatar hidden" href="index.html?openRoom=1" aria-label="マイルーム"><span id="head-avatar-initial">G</span></a>
+      <a id="head-login" class="btn btn-outline btn-sm" href="index.html?openRoom=1">ログイン</a>
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav-sp" aria-label="メニューを開く">
+        <svg id="ico-open" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+        <svg id="ico-close" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
     </div>
-    <div style="text-align:center;margin-bottom:20px">
-      <img id="profile-avatar-img" class="hidden" style="width:140px;height:140px;object-fit:cover;border-radius:16px;margin:0 auto 10px;display:block" alt="ポートレート">
-      <div id="profile-avatar-emoji" style="font-size:4.5rem;margin-bottom:6px"></div>
-      <h2 style="font-size:1.3rem;font-weight:900;margin-bottom:2px"><span id="profile-nickname">???</span>さん</h2>
-      <div class="sec-chip" style="margin-bottom:10px" id="profile-char-type">-</div>
-      <div style="font-size:1.6rem;font-weight:900" id="profile-char-name">-</div>
-      <div id="profile-level-badge" class="hidden" style="margin-top:8px"><span id="profile-level-text" style="font-size:0.72rem;background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.4);color:#fbbf24;padding:4px 14px;border-radius:20px;font-weight:700">Lv.1</span></div>
-      <div id="profile-lastactive" class="hidden" style="margin-top:8px;font-size:0.72rem;color:rgba(255,255,255,0.45)"></div>
-      <div id="profile-hybrid-badge" class="hidden" style="margin-top:8px"><span style="font-size:0.72rem;background:#1d4ed8;color:#fff;padding:4px 14px;border-radius:20px;font-weight:700">✨ ハイブリッドタイプ</span></div>
-    </div>
+  </div>
+  <nav id="nav-sp" class="nav-sp hidden" aria-label="メインメニュー（スマホ）">
+    <a class="item" href="portal.html#events">イベント<span>EVENTS</span></a>
+    <a class="item" href="members.html">メンバー<span>MEMBERS</span></a>
+    <a class="item" href="portal.html#about">GECとは<span>ABOUT</span></a>
+    <a class="item" href="index.html">起業家タイプ診断<span>FOUNDER QUEST</span></a>
+    <a id="nav-sp-cta" class="btn btn-primary" href="index.html?openRoom=1">Googleでログイン</a>
+  </nav>
+</header>
 
-    <div class="gec-card" style="padding:20px;margin-bottom:20px">
-      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:#60a5fa;margin-bottom:14px">パラメータ</div>
-      <div id="profile-status" style="display:flex;flex-direction:column;gap:10px"></div>
-    </div>
-
-    <div id="profile-current-card" class="gec-card hidden" style="padding:20px;margin-bottom:20px">
-      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:#60a5fa;margin-bottom:14px">現状</div>
-      <div id="profile-facebook-row" class="hidden" style="margin-bottom:12px">
-        <a id="profile-facebook-link" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;color:#60a5fa;text-decoration:none">📘 Facebookを見る</a>
-      </div>
-      <div id="profile-globis-row" class="hidden" style="margin-bottom:12px"><span class="sec-chip">🎓 <span id="profile-globis-text"></span></span></div>
-      <div id="profile-stage-row" class="hidden" style="margin-bottom:12px"><span class="sec-chip">📍 <span id="profile-stage-text"></span></span></div>
-      <div id="profile-skills-row" class="hidden" style="margin-bottom:12px">
-        <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);margin-bottom:4px">🛠️ スキル・強み</div>
-        <div style="font-size:0.85rem;line-height:1.6" id="profile-skills-text"></div>
-      </div>
-      <div id="profile-goal-row" class="hidden" style="margin-bottom:12px">
-        <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);margin-bottom:4px">🎯 目標</div>
-        <div style="font-size:0.85rem;line-height:1.6" id="profile-goal-text"></div>
-      </div>
-      <div id="profile-bio-row" class="hidden">
-        <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);margin-bottom:4px">📝 詳細プロフィール</div>
-        <div style="font-size:0.85rem;line-height:1.7;white-space:pre-wrap" id="profile-bio-text"></div>
-      </div>
-    </div>
-
-    <div id="profile-sub-card" class="gec-card hidden" style="padding:16px;margin-bottom:20px">
-      <p style="font-size:0.72rem;color:rgba(255,255,255,0.4);margin-bottom:8px">サブキャラクター</p>
-      <div style="display:flex;align-items:center;justify-content:center;gap:12px">
-        <span style="font-size:2rem" id="profile-sub-emoji">🧠</span>
-        <div>
-          <span style="font-weight:700" id="profile-sub-name">-</span>
-          <span style="font-size:0.75rem;color:rgba(255,255,255,0.4);margin-left:8px" id="profile-sub-type">-</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="gec-card" style="padding:20px;margin-bottom:12px">
-      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:#60a5fa;margin-bottom:12px">強み</div>
-      <ul id="profile-strengths" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"></ul>
-    </div>
-
-    <div class="gec-card" style="padding:20px;margin-bottom:12px">
-      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:#60a5fa;margin-bottom:12px">伸びしろ</div>
-      <ul id="profile-weaknesses" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"></ul>
-    </div>
-
-    <div class="gec-card" style="padding:20px;margin-bottom:20px">
-      <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:#60a5fa;margin-bottom:12px">相性の良い仲間</div>
-      <div id="profile-compat" style="display:flex;gap:10px"></div>
-    </div>
-
-    <div style="text-align:center">
-      <a id="cta-btn" class="btn-primary" href="index.html">⚔️ 自分も診断してみる</a>
-    </div>
-    <div style="text-align:center;margin-top:14px;font-size:0.65rem;color:rgba(255,255,255,0.3);font-family:monospace" id="profile-id"></div>
+<main>
+  <div class="container">
+    <nav class="crumb" aria-label="パンくず"><a href="members.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>メンバー一覧</a></nav>
+    <div id="status" class="status-msg"><div class="empty">読み込み中...</div></div>
   </div>
 
-</div>
-
-<script>
-const P_COLORS = { VISION:'#60a5fa', ACTION:'#f87171', EMPATHY:'#34d399', ANALYSIS:'#818cf8', CREATIVE:'#a78bfa', RISK:'#fbbf24', TEAM:'#22d3ee', PERSIST:'#fb923c' };
-const PARAM_LABELS = [['VISION','ビジョン力'],['ACTION','実行力'],['EMPATHY','共感力'],['ANALYSIS','分析力'],['CREATIVE','創造力'],['RISK','挑戦力'],['TEAM','巻き込み力'],['PERSIST','継続力']];
-const STAGE_LABELS = {
-  interested: '興味あり', preparing: '準備中', side: '副業・個人活動',
-  founded: '起業済み', corporate: '新規事業'
-};
-
-function normalizeScore(v) {
-  return Math.min(100, Math.round((v / 25) * 100));
-}
-
-let sbClient = null;
-
-async function init() {
-  if (typeof SUPABASE_URL === 'undefined' || typeof SUPABASE_ANON_KEY === 'undefined') {
-    document.getElementById('status').textContent = '⚠️ config.js が見つからないか未設定です。';
-    document.getElementById('page-content').classList.remove('hidden');
-    return;
-  }
-  // マイページはシェア用の公開ページのため、ログインの有無に関わらず閲覧できる
-  // (本人かどうかの判定はloadProfile内でセッションを見て行う)。
-  sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  document.getElementById('page-content').classList.remove('hidden');
-  loadProfile();
-}
-
-async function loadProfile() {
-  const statusEl = document.getElementById('status');
-  const id = new URLSearchParams(location.search).get('id');
-
-  if (!id) {
-    statusEl.textContent = 'マイページのURLが正しくありません（idパラメータがありません）。';
-    return;
-  }
-
-  statusEl.textContent = '読み込み中...';
-
-  try {
-    const { data, error } = await sbClient
-      .from('public_profiles')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error || !data) {
-      statusEl.textContent = 'このマイページは見つかりませんでした。';
-      return;
-    }
-
-    const { data: { session } } = await sbClient.auth.getSession();
-    const isOwner = !!(session && session.user && session.user.id === data.user_id);
-    document.getElementById('owner-badge').classList.toggle('hidden', !isOwner);
-    const cta = document.getElementById('cta-btn');
-    if (isOwner) {
-      cta.textContent = '🏠 マイルームへ';
-      cta.href = 'index.html?openRoom=1';
-    } else {
-      cta.textContent = '⚔️ 自分も診断してみる';
-      cta.href = 'index.html';
-    }
-
-    const main = CHARACTERS[data.main_character];
-    const sub  = data.sub_character ? CHARACTERS[data.sub_character] : null;
-
-    document.getElementById('profile-id').textContent = `ID: ${data.id}`;
-    document.getElementById('profile-nickname').textContent = data.nickname || '???';
-    document.getElementById('profile-char-name').textContent = main ? main.name : data.main_character;
-    document.getElementById('profile-char-type').textContent = main ? main.entrepreneurType : '';
-    document.getElementById('profile-avatar-emoji').textContent = main ? main.emoji : '⚔️';
-    document.getElementById('profile-hybrid-badge').classList.toggle('hidden', !data.is_hybrid);
-
-    // Lvはアカウント単位。匿名診断(user_idなし)には存在しないので表示しない。取得失敗しても画面は出す。
-    if (data.user_id) {
-      let level = 1;
-      try {
-        const { data: lv, error: lvErr } = await sbClient.rpc('get_public_levels', { p_user_ids: [data.user_id] });
-        if (lvErr) console.error('get_public_levels error:', lvErr);
-        else if (lv && lv[0]) {
-          level = lv[0].level;
-          if (lv[0].last_active_at) {
-            const el = document.getElementById('profile-lastactive');
-            el.textContent = `🕐 最終ログイン: ${new Date(lv[0].last_active_at).toLocaleDateString('ja-JP')}`;
-            el.classList.remove('hidden');
-          }
-        }
-      } catch (lvEx) {
-        console.error('level fetch failed:', lvEx);
-      }
-      document.getElementById('profile-level-text').textContent = `Lv.${level}`;
-      document.getElementById('profile-level-badge').classList.remove('hidden');
-    }
-
-    const hasFacebook = !!data.facebook_url;
-    const hasGlobis = !!data.globis_campus || data.globis_enrollment_year != null;
-    const hasStage  = !!data.stage;
-    const hasSkills = !!data.skills;
-    const hasGoal   = !!data.goal;
-    const hasBio    = !!data.bio;
-    document.getElementById('profile-current-card').classList.toggle('hidden', !(hasFacebook || hasGlobis || hasStage || hasSkills || hasGoal || hasBio));
-    document.getElementById('profile-facebook-row').classList.toggle('hidden', !hasFacebook);
-    if (hasFacebook) {
-      const url = /^https?:\/\//.test(data.facebook_url) ? data.facebook_url : `https://${data.facebook_url}`;
-      document.getElementById('profile-facebook-link').href = url;
-    }
-    document.getElementById('profile-globis-row').classList.toggle('hidden', !hasGlobis);
-    if (hasGlobis) {
-      const parts = [];
-      if (data.globis_enrollment_year != null) parts.push(`${data.globis_enrollment_year}期`);
-      if (data.globis_campus) parts.push(data.globis_campus);
-      document.getElementById('profile-globis-text').textContent = parts.join(' 　');
-    }
-    document.getElementById('profile-stage-row').classList.toggle('hidden', !hasStage);
-    if (hasStage) document.getElementById('profile-stage-text').textContent = STAGE_LABELS[data.stage] || data.stage;
-    document.getElementById('profile-skills-row').classList.toggle('hidden', !hasSkills);
-    if (hasSkills) document.getElementById('profile-skills-text').textContent = data.skills;
-    document.getElementById('profile-goal-row').classList.toggle('hidden', !hasGoal);
-    if (hasGoal) document.getElementById('profile-goal-text').textContent = data.goal;
-    document.getElementById('profile-bio-row').classList.toggle('hidden', !hasBio);
-    if (hasBio) document.getElementById('profile-bio-text').textContent = data.bio;
-
-    document.getElementById('profile-sub-card').classList.toggle('hidden', !sub);
-    if (sub) {
-      document.getElementById('profile-sub-emoji').textContent = sub.emoji;
-      document.getElementById('profile-sub-name').textContent  = sub.name;
-      document.getElementById('profile-sub-type').textContent  = sub.entrepreneurType;
-    }
-
-    if (main) {
-      document.getElementById('profile-strengths').innerHTML = main.strengths.map(s =>
-        `<li style="display:flex;align-items:flex-start;gap:8px;font-size:0.9rem"><span style="color:#60a5fa;margin-top:2px">▸</span><span>${s}</span></li>`).join('');
-
-      document.getElementById('profile-weaknesses').innerHTML = main.weaknesses.map(w =>
-        `<li style="display:flex;align-items:flex-start;gap:8px;font-size:0.9rem;color:rgba(255,255,255,0.75)"><span style="color:#818cf8;margin-top:2px">◇</span><span>${w}</span></li>`).join('');
-
-      document.getElementById('profile-compat').innerHTML = main.compatibleCharacters.map(name => {
-        const c = Object.values(CHARACTERS).find(x => x.name === name);
-        return c ? `<div class="gec-card" style="padding:12px;text-align:center;flex:1"><div style="font-size:1.8rem;margin-bottom:4px">${c.emoji}</div><div style="font-size:0.8rem;font-weight:700">${c.name}</div><div style="font-size:0.65rem;color:rgba(255,255,255,0.45)">${c.entrepreneurType}</div></div>` : '';
-      }).join('');
-    }
-
-    if (data.character_image) {
-      document.getElementById('profile-avatar-img').src = data.character_image;
-      document.getElementById('profile-avatar-img').classList.remove('hidden');
-      document.getElementById('profile-avatar-emoji').classList.add('hidden');
-    }
-
-    document.getElementById('profile-status').innerHTML = PARAM_LABELS.map(([K, L]) => {
-      const v = (data.parameter_scores || {})[K] ?? 0;
-      const pct = normalizeScore(v);
-      return `<div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-          <span style="font-size:0.75rem;color:rgba(255,255,255,0.5)">${L}</span>
-          <span style="font-size:0.75rem;font-weight:700;color:${P_COLORS[K]}">${v}</span>
+  <div id="body" class="hidden">
+    <div class="container main-grid">
+      <section class="hero">
+        <div class="who">
+          <span class="ava" id="ava"></span>
+          <div class="who-body">
+            <h1 id="name"></h1>
+            <div class="row" id="meta"></div>
+            <span id="active" class="hidden"></span>
+          </div>
         </div>
-        <div class="status-bar"><div class="status-fill" style="width:${pct}%;background:${P_COLORS[K]}"></div></div>
-      </div>`;
-    }).join('');
+        <div class="lv-box" id="lv-box"><b id="lv"></b><span id="lv-note"></span></div>
+        <div id="owner" class="owner hidden">
+          <strong>あなたのプロフィールです</strong>
+          <span id="owner-note">フェーズや取り組みを更新すると、近い仲間とおすすめのイベントが変わります。</span>
+          <a class="btn btn-primary" href="index.html?openRoom=1">マイルームで現状を更新する</a>
+        </div>
+        <div class="actions">
+          <a id="fb" class="btn btn-outline hidden" target="_blank" rel="noopener noreferrer">Facebookで連絡する ↗</a>
+        </div>
+      </section>
 
-    statusEl.textContent = '';
-    document.getElementById('profile-body').classList.remove('hidden');
-  } catch (e) {
-    console.error(e);
-    statusEl.textContent = '⚠️ 読み込みに失敗しました。';
-  }
+      <div>
+        <section class="block" id="now-block">
+          <p class="eyebrow">NOW</p>
+          <div id="goal-wrap" class="hidden" style="display:flex;flex-direction:column;gap:8px"><h2>目標</h2><p class="text" id="goal"></p></div>
+          <div id="bio-wrap" class="hidden" style="display:flex;flex-direction:column;gap:8px"><h2>自己紹介</h2><p class="text muted" id="bio"></p></div>
+          <p id="now-empty" class="text muted hidden">まだ現状が登録されていません。</p>
+        </section>
+        <section class="block" style="padding-top:28px">
+          <div id="themes-wrap" class="hidden" style="display:flex;flex-direction:column;gap:8px"><span class="label">関心テーマ</span><div class="chips" id="themes"></div></div>
+          <div id="skills-wrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><span class="label">スキル</span><p class="text" id="skills" style="font-size:15px"></p></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="night">
+      <div class="container">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <p class="eyebrow">FOUNDER QUEST</p>
+          <div class="fq-head">
+            <div class="fq-img" id="fq-img" aria-hidden="true"></div>
+            <div><small>メインキャラ</small><strong id="fq-main"></strong><span id="fq-sub"></span></div>
+          </div>
+          <div class="params" id="params"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="sw"><div><small>強み</small><p id="fq-str"></p></div><div><small>伸びしろ</small><p id="fq-weak"></p></div></div>
+          <div id="compat-wrap" class="hidden" style="display:flex;flex-direction:column;gap:8px"><small style="font-size:12px;font-weight:700;color:var(--sky)">相性の良い仲間</small><div class="compat" id="compat"></div></div>
+          <a id="fq-cta" class="btn btn-sky" href="index.html">あなたのタイプも診断する</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="container share">
+      <p class="eyebrow" style="font-weight:700">SHARE</p>
+      <div class="grid4">
+        <a id="sh-x" class="btn btn-outline" target="_blank" rel="noopener noreferrer">X</a>
+        <a id="sh-line" class="btn btn-outline" target="_blank" rel="noopener noreferrer">LINE</a>
+        <a id="sh-fb" class="btn btn-outline" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <button type="button" id="sh-copy" class="btn btn-outline">URL</button>
+      </div>
+      <span class="share-msg" id="share-msg" role="status"></span>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <img src="assets/gec-logo.png" alt="GEC GLOBIS ENTREPRENEURS CLUB">
+    <p>© GLOBIS Entrepreneurs Club</p>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script>
+const PARAM_LABELS=[['VISION','ビジョン力'],['ACTION','実行力'],['EMPATHY','共感力'],['ANALYSIS','分析力'],['CREATIVE','創造力'],['RISK','挑戦力'],['TEAM','巻き込み力'],['PERSIST','継続力']];
+const $=id=>document.getElementById(id);
+const show=(id,on=true)=>$(id).classList.toggle('hidden',!on);
+const normalizeScore=v=>Math.min(100,Math.round((v/25)*100));
+
+function setupShare(name,charName){
+  const url=location.href.split('#')[0];
+  const text=`${name}さんのプロフィール${charName?`（${charName}）`:''} | GEC ポータル`;
+  $('sh-x').href=`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  $('sh-line').href=`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(url)}`;
+  $('sh-fb').href=`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+  $('sh-copy').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(url);$('share-msg').textContent='URLをコピーしました。'}
+    catch(_){$('share-msg').textContent=url}
+  });
 }
 
-init();
+(async function(){
+  const fail=msg=>{$('status').innerHTML=`<div class="empty">${esc(msg)}</div>`};
+  if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined')return fail('設定が読み込めませんでした。');
+  const id=new URLSearchParams(location.search).get('id');
+  if(!id)return fail('プロフィールのURLが正しくありません。メンバー一覧から開き直してください。');
+  const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const session=await applyLoginState(sb);
+  const {data:m,error}=await sb.from('public_profiles').select('*').eq('id',id).maybeSingle();
+  if(error||!m)return fail('このプロフィールは見つかりませんでした。');
+
+  const isOwner=!!(session&&m.user_id&&session.user.id===m.user_id);
+  if(isOwner)setHeaderInitial(m.nickname);
+  const main=CHARACTERS[m.main_character], sub=m.sub_character?CHARACTERS[m.sub_character]:null;
+  const name=m.nickname||'???';
+  document.title=`${name}さん | GEC ポータル`;
+
+  // 基本情報
+  $('name').textContent=name;
+  const img=safeImg(m.character_image);
+  $('ava').innerHTML=img?`<img src="${esc(img)}" alt="">`:esc(main?.emoji||name.slice(0,1));
+  const globis=[m.globis_enrollment_year!=null?`${m.globis_enrollment_year}期`:'',m.globis_campus||''].filter(Boolean).join(' ');
+  $('meta').innerHTML=(STAGE_LABELS[m.stage]?`<span class="badge">${esc(STAGE_LABELS[m.stage])}</span>`:'')+(globis?`<span class="sub">${esc(globis)}</span>`:'')+(!m.user_id?'<span class="sub">匿名診断</span>':'');
+  const fb=m.facebook_url?(/^https?:\/\//i.test(m.facebook_url)?m.facebook_url:`https://${m.facebook_url}`):'';
+  if(fb&&!isOwner){$('fb').href=fb;show('fb')}
+  show('owner',isOwner);
+
+  // Lv・最終ログイン（アカウント単位。匿名診断には無い）
+  if(m.user_id){
+    let level=1;
+    try{
+      const {data:lv}=await sb.rpc('get_public_levels',{p_user_ids:[m.user_id]});
+      if(lv&&lv[0]){
+        level=lv[0].level;
+        if(lv[0].last_active_at){
+          const recent=(Date.now()-new Date(lv[0].last_active_at))<30*86400000;
+          $('active').className=session?'sub':(recent?'recent':'hidden');
+          $('active').textContent=session?`最終ログイン ${relativeDays(lv[0].last_active_at)}`:'最近アクティブ';
+        }
+      }
+    }catch(_){}
+    $('lv').textContent=`Lv ${level}`;
+    $('lv-note').textContent=`Lv ${level+1} まで、仲間 ${2**(level-1)} 人の承認が必要です`;
+  }else show('lv-box',false);
+
+  // 現状
+  if(m.goal){$('goal').textContent=m.goal;show('goal-wrap')}
+  if(m.bio){$('bio').textContent=m.bio;show('bio-wrap')}
+  show('now-empty',!m.goal&&!m.bio);
+  const themes=(m.interests||[]).map(k=>INTEREST_LABELS[k]).filter(Boolean);
+  if(themes.length){$('themes').innerHTML=themes.map(t=>`<span class="chip">${esc(t)}</span>`).join('');show('themes-wrap')}
+  if(m.skills){$('skills').textContent=m.skills;show('skills-wrap')}
+
+  // 診断結果
+  $('fq-img').innerHTML=img?`<img src="${esc(img)}" alt="">`:esc(main?.emoji||'');
+  $('fq-main').textContent=main?main.name:(m.main_character||'-');
+  $('fq-sub').textContent=[main?.entrepreneurType,sub?`サブキャラ：${sub.name}`:'',m.is_hybrid?'ハイブリッドタイプ':''].filter(Boolean).join(' ／ ');
+  $('params').innerHTML=PARAM_LABELS.map(([k,l])=>{const v=(m.parameter_scores||{})[k]??0;return `<div class="param"><span>${l}</span><div class="track"><div class="fill" style="width:${normalizeScore(v)}%"></div></div><b>${esc(v)}</b></div>`}).join('');
+  $('fq-str').textContent=(main?.strengths||[]).join('、')||'-';
+  $('fq-weak').textContent=(main?.weaknesses||[]).join('、')||'-';
+  if(main?.compatibleCharacters?.length){$('compat').innerHTML=main.compatibleCharacters.map(n=>{const c=Object.values(CHARACTERS).find(x=>x.name===n);return `<span>${esc((c?.emoji?c.emoji+' ':'')+n)}</span>`}).join('');show('compat-wrap')}
+  if(isOwner){$('fq-cta').textContent='マイルームへ';$('fq-cta').href='index.html?openRoom=1'}
+
+  setupShare(name,main?.name);
+  $('status').remove();
+  show('body');
+})();
 </script>
 </body>
 </html>
