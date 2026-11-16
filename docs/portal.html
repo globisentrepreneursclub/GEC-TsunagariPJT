@@ -91,6 +91,25 @@ section{scroll-margin-top:72px}
 .sub-title{font-size:17px;font-weight:700;margin:32px 0 12px}
 .toggle-past{margin-top:16px}
 
+/* member PR（告知枠） */
+.pr{padding-top:56px}
+.pr-note{margin:-8px 0 16px;font-size:13px;line-height:1.6;color:var(--muted)}
+.pr-sample{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;padding:2px 10px;border:1px dashed var(--charcoal);border-radius:9999px;color:var(--muted);vertical-align:middle;letter-spacing:0}
+.pr-list{display:grid;grid-template-columns:1fr;gap:12px}
+.pr-card{border:1px solid var(--charcoal);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:10px;background:#fff}
+.pr-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pr-kind{font-size:12px;font-weight:700;padding:2px 10px;border:2px solid var(--navy);color:var(--navy);border-radius:4px}
+.pr-until{font-size:12px;color:var(--muted)}
+.pr-card strong{font-size:17px;line-height:1.5}
+.pr-card p{margin:0;font-size:14px;line-height:1.75;color:var(--muted)}
+.pr-by{display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--kv)}
+.pr-by .mem-ava{width:36px;height:36px;font-size:14px}
+.pr-by span{font-size:13px}.pr-by small{font-size:12px;color:var(--muted)}
+.pr-by .mem-lv{margin-left:auto}
+.pr-card .btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.pr-cta{margin-top:16px;display:flex;flex-direction:column;gap:8px;padding:16px;background:var(--raised);border-radius:4px}
+.pr-cta p{margin:0;font-size:14px;line-height:1.7;color:var(--muted)}
+
 /* about */
 .about{padding-top:56px}
 .about-list{display:grid;grid-template-columns:1fr;gap:20px;margin-bottom:24px}
@@ -150,7 +169,9 @@ section{scroll-margin-top:72px}
   .doors{height:360px;margin:0 -48px 0 0;grid-row:1 / span 2;grid-column:2}
   .hero-cta{flex-direction:row}.hero-cta .btn{padding:0 28px}
   .stats .container{gap:24px}.stat b{font-size:40px}.stat b small{font-size:16px}.stat span{font-size:14px}
-  .events,.about,.members{padding-top:96px}
+  .events,.about,.members,.pr{padding-top:96px}
+  .pr-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .pr-cta{flex-direction:row;align-items:center;justify-content:space-between;gap:24px}
   .sec-title{font-size:32px}
   .sec-head{margin-bottom:32px}
   .ev-list{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
@@ -242,6 +263,43 @@ section{scroll-margin-top:72px}
           <h3 class="sub-title">過去のイベント</h3>
           <div id="past" class="ev-list"></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- メンバー告知枠の掲載イメージ。内容はすべて架空のサンプルで、実在の人物・サービスではない。 -->
+  <section id="pr" class="pr" aria-labelledby="pr-title">
+    <div class="container">
+      <div class="sec-head">
+        <div><p class="eyebrow">MEMBER PR</p><h2 class="sec-title" id="pr-title">仲間からのお知らせ<span class="pr-sample">掲載イメージ</span></h2></div>
+      </div>
+      <p class="pr-note">GECメンバーが自分の事業・採用・協業の募集を告知できる枠です。下はすべて架空のサンプルで、実在の人物やサービスではありません。</p>
+      <div class="pr-list">
+        <article class="pr-card">
+          <div class="pr-top"><span class="pr-kind">協業募集</span><span class="pr-until">掲載期限 [掲載期限]</span></div>
+          <strong>在宅医療の訪問調整を自動化するサービスの、実証先クリニックを探しています</strong>
+          <p>訪問スケジュールの組み直しにかかる時間を減らす仕組みを開発中です。3か月間、無償で試していただける医療機関、またはご紹介いただける方を募集しています。</p>
+          <a class="btn btn-outline btn-sm" href="#pr" aria-disabled="true" onclick="return false">詳しく見る（サンプル）</a>
+          <div class="pr-by"><span class="mem-ava">サ</span><div><span>サンプル太郎</span><br><small>2024期 東京校 ・ 起業準備</small></div><span class="mem-lv">Lv 3</span></div>
+        </article>
+        <article class="pr-card">
+          <div class="pr-top"><span class="pr-kind">採用</span><span class="pr-until">掲載期限 [掲載期限]</span></div>
+          <strong>創業期メンバー（エンジニア・業務委託可）を1名募集</strong>
+          <p>中小製造業向けの在庫管理SaaSを運営しています。週1日から関われる方を歓迎します。GECメンバーの方には、まずカジュアルにお話しできる場を設けます。</p>
+          <a class="btn btn-outline btn-sm" href="#pr" aria-disabled="true" onclick="return false">詳しく見る（サンプル）</a>
+          <div class="pr-by"><span class="mem-ava">サ</span><div><span>サンプル花子</span><br><small>2019期 名古屋校 ・ 起業済み</small></div><span class="mem-lv">Lv 6</span></div>
+        </article>
+        <article class="pr-card">
+          <div class="pr-top"><span class="pr-kind">サービス紹介</span><span class="pr-until">掲載期限 [掲載期限]</span></div>
+          <strong>起業前の事業計画書、30分の壁打ちを受け付けます</strong>
+          <p>VC出身のメンバーが、事業計画書の初稿をいっしょに見直します。GECメンバーは初回無料です。資金調達の準備を始めたばかりの方におすすめです。</p>
+          <a class="btn btn-outline btn-sm" href="#pr" aria-disabled="true" onclick="return false">詳しく見る（サンプル）</a>
+          <div class="pr-by"><span class="mem-ava">サ</span><div><span>サンプル次郎</span><br><small>2021期 大阪校 ・ 新規事業</small></div><span class="mem-lv">Lv 5</span></div>
+        </article>
+      </div>
+      <div class="pr-cta">
+        <p>告知の掲載はLvに応じて使えるようになる予定です（準備中）。</p>
+        <a class="btn btn-primary btn-sm" href="index.html?openRoom=1">マイルームでLvを上げる</a>
       </div>
     </div>
   </section>
