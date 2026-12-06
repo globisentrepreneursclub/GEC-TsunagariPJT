@@ -34,6 +34,15 @@
   <section class="mb-8 border border-[#2a2d38] rounded-xl p-4">
     <h2 class="font-bold mb-3">📅 イベント管理</h2>
     <div class="mb-4 bg-[#151822] border border-[#2a2d38] rounded-lg p-3 text-sm">
+      <div class="flex flex-wrap items-center gap-2 mb-1">
+        <span class="font-bold">📥 Facebookグループから届いた下書き</span>
+        <span id="imp-count" class="text-xs text-gray-400"></span>
+      </div>
+      <p class="text-xs text-gray-400 mb-2">Muse が毎朝送ってくる投稿です。ポータルにはまだ出ていません。「フォームに読み込む」で下のフォームに入れ、投稿者名やグループ内向けの文章を整えてから保存すると公開されます。</p>
+      <div id="imp-tabs" class="flex flex-wrap gap-1 mb-2" role="tablist"></div>
+      <div id="imp-list"></div>
+    </div>
+    <div class="mb-4 bg-[#151822] border border-[#2a2d38] rounded-lg p-3 text-sm">
       <label for="ev-paste" class="font-bold block mb-1">✨ 告知文から自動入力</label>
       <p class="text-xs text-gray-400 mb-2">Facebookのイベントや投稿の文章をそのまま貼り付けて「読み取る」を押すと、下のフォームに入ります。内容を確認してから保存してください。</p>
       <textarea id="ev-paste" rows="5" maxlength="8000" placeholder="ここに告知文を貼り付け" class="w-full bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5"></textarea>
@@ -42,6 +51,7 @@
         <span id="ev-parse-msg" class="text-xs text-gray-300" role="status"></span>
       </div>
     </div>
+    <p id="ev-import-note" class="hidden text-xs text-yellow-300 mb-2" role="status"></p>
     <form id="ev-form" class="grid md:grid-cols-2 gap-2 text-sm" onsubmit="saveEvent(event)">
       <input type="hidden" id="ev-id">
       <input id="ev-title" required placeholder="タイトル" class="md:col-span-2 bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
@@ -126,6 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('app').classList.remove('hidden');
   loadData();
   loadEvents();
+  loadImports();
 });
 
 
@@ -146,7 +157,71 @@ async function loadEvents() {
       <button onclick="deleteEvent('${esc(e.id)}')" class="text-xs text-red-400 border border-red-400/40 rounded px-2 py-1">削除</button>
     </span></div>`).join('') || '<span class="text-gray-500">まだイベントがありません。</span>';
 }
-function resetEventForm() { $('ev-form').reset(); $('ev-id').value = ''; $('ev-pub').checked = true; }
+function resetEventForm() {
+  $('ev-form').reset(); $('ev-id').value = ''; $('ev-pub').checked = true;
+  importingId = null; $('ev-import-note').classList.add('hidden');
+}
+
+// ===== Facebookグループから届いた下書き（import-events 関数が入れたもの） =====
+let allImports = [], impTab = 'pending', importingId = null;
+const IMP_TABS = [['pending', '未確認'], ['changed', '元の投稿が更新'], ['approved', '公開済み'], ['skipped', '見送り']];
+async function loadImports() {
+  const { data, error } = await sbClient.rpc('admin_list_event_imports', { p_status: null });
+  if (error) {
+    // SQL（supabase/sql/event-imports.sql）をまだ流していないときは、ここで止まる
+    $('imp-list').innerHTML = '<span class="text-gray-500">まだ下書き置き場が用意されていません（' + esc(error.message) + '）</span>';
+    return;
+  }
+  allImports = data || [];
+  renderImports();
+}
+function impInTab(r, tab) { return tab === 'changed' ? !!r.changed_at : r.status === tab; }
+function renderImports() {
+  $('imp-count').textContent = '未確認 ' + allImports.filter(r => r.status === 'pending').length + '件';
+  $('imp-tabs').innerHTML = IMP_TABS.map(([k, label]) => {
+    const n = allImports.filter(r => impInTab(r, k)).length, on = k === impTab;
+    return `<button type="button" role="tab" aria-selected="${on}" onclick="impTab='${k}';renderImports()" class="text-xs rounded px-3 py-1.5 border ${on ? 'bg-yellow-500 text-black border-yellow-500 font-bold' : 'border-[#2a2d38]'}">${label} ${n}</button>`;
+  }).join('');
+  const rows = allImports.filter(r => impInTab(r, impTab));
+  $('imp-list').innerHTML = rows.map(r => {
+    const when = r.starts_at ? new Date(r.starts_at).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }) : '日時不明';
+    const badges = [
+      r.is_external ? '<span class="text-[10px] border border-sky-400/60 text-sky-300 rounded px-1.5">外部イベント</span>' : '',
+      r.post_type ? `<span class="text-[10px] border border-[#2a2d38] text-gray-300 rounded px-1.5">${esc(r.post_type)}</span>` : '',
+      r.fee ? `<span class="text-[10px] border border-[#2a2d38] text-gray-300 rounded px-1.5">${esc(r.fee)}</span>` : '',
+      r.changed_at ? '<span class="text-[10px] border border-yellow-400/60 text-yellow-300 rounded px-1.5">元の投稿が更新されました</span>' : '',
+    ].join(' ');
+    const post = /^https?:\/\//i.test(r.post_url || '') ? `<a href="${esc(r.post_url)}" target="_blank" rel="noopener" class="underline text-gray-400">元の投稿</a>` : '';
+    const id = esc(r.source_post_id);
+    const actions = r.status === 'skipped'
+      ? `<button type="button" onclick="setImport('${id}','pending')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">未確認に戻す</button>`
+      : `<button type="button" onclick="loadImportToForm('${id}')" class="text-xs bg-yellow-500 text-black font-bold rounded px-2 py-1">フォームに読み込む</button>` +
+        (r.status === 'pending' ? `<button type="button" onclick="setImport('${id}','skipped')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">見送る</button>` : '') +
+        (r.changed_at ? `<button type="button" onclick="setImport('${id}','${esc(r.status)}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">確認した</button>` : '');
+    return `<div class="border-t border-[#2a2d38] py-2">
+      <div class="flex flex-wrap items-center gap-2"><span class="whitespace-nowrap text-gray-400">${esc(when)}</span><span class="font-bold">${esc(r.title)}</span>${badges}</div>
+      <div class="text-xs text-gray-400 mt-0.5">${r.location ? esc(r.location) + '・' : ''}投稿：${esc(r.author_name || '不明')}（運営だけに表示）${post ? '・' + post : ''}</div>
+      ${r.description ? `<details class="text-xs text-gray-300 mt-1"><summary class="cursor-pointer text-gray-400">本文の抜粋</summary><p class="whitespace-pre-wrap mt-1">${esc(r.description)}</p></details>` : ''}
+      <div class="flex flex-wrap gap-2 mt-1.5">${actions}</div>
+    </div>`;
+  }).join('') || '<span class="text-gray-500">ここに入るものはありません。</span>';
+}
+function loadImportToForm(id) {
+  const r = allImports.find(x => x.source_post_id === id); if (!r) return;
+  fillEventForm(r);
+  // 公開済みのものは、結びついたイベントを上書きする
+  if (r.event_id && allEvents.some(e => e.id === r.event_id)) $('ev-id').value = r.event_id;
+  importingId = id;
+  const note = $('ev-import-note');
+  note.textContent = '📥 下書き「' + r.title + '」を読み込みました。グループ内向けの文章（投稿者名など）を整えてから保存してください。' + (r.starts_at ? '' : ' 開始日時は読み取れなかったので入れてください。');
+  note.classList.remove('hidden');
+  $('ev-form').scrollIntoView({ behavior: 'smooth' });
+}
+async function setImport(id, status, eventId) {
+  const { error } = await sbClient.rpc('admin_set_event_import', { p_source_post_id: id, p_status: status, p_event_id: eventId || null });
+  if (error) { alert('更新に失敗しました: ' + error.message); return; }
+  loadImports();
+}
 function editEvent(id) {
   const e = allEvents.find(x => x.id === id); if (!e) return;
   $('ev-id').value = e.id; $('ev-title').value = e.title; $('ev-start').value = toLocalInput(e.starts_at); $('ev-end').value = toLocalInput(e.ends_at);
@@ -190,7 +265,8 @@ function fillEventForm(e) {
 
 async function saveEvent(ev) {
   ev.preventDefault();
-  const { error } = await sbClient.rpc('admin_save_event', {
+  const fromImport = importingId;
+  const { data: savedId, error } = await sbClient.rpc('admin_save_event', {
     p_id: $('ev-id').value || null, p_title: $('ev-title').value.trim(),
     p_starts_at: new Date($('ev-start').value).toISOString(), p_ends_at: $('ev-end').value ? new Date($('ev-end').value).toISOString() : null,
     p_location: $('ev-loc').value.trim(), p_description: $('ev-desc').value.trim(),
@@ -199,6 +275,7 @@ async function saveEvent(ev) {
   });
   if (error) { alert('保存に失敗しました: ' + error.message); return; }
   resetEventForm(); loadEvents();
+  if (fromImport) setImport(fromImport, 'approved', savedId);
 }
 async function deleteEvent(id) {
   if (!confirm('このイベントを削除しますか？')) return;

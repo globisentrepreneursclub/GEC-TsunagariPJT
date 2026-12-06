@@ -1,8 +1,8 @@
 name: Deploy Supabase Functions
 
 # supabase/functions/ の変更を Supabase に反映する。
-# 必要な GitHub Secrets: SUPABASE_ACCESS_TOKEN（Supabase の個人アクセストークン）、ANTHROPIC_API_KEY
-# ANTHROPIC_API_KEY は Supabase 側の関数用シークレットに書き写すだけで、ログやサイトには出ない。
+# 必要な GitHub Secrets: SUPABASE_ACCESS_TOKEN（Supabase の個人アクセストークン）、ANTHROPIC_API_KEY、IMPORT_EVENTS_TOKEN
+# ANTHROPIC_API_KEY と IMPORT_EVENTS_TOKEN は Supabase 側の関数用シークレットに書き写すだけで、ログやサイトには出ない。
 
 on:
   push:
@@ -26,9 +26,22 @@ jobs:
       - name: Set function secrets
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          IMPORT_EVENTS_TOKEN: ${{ secrets.IMPORT_EVENTS_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY が未設定です"; exit 1; fi
-          supabase secrets set --project-ref "$PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            supabase secrets set --project-ref "$PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
+          else
+            echo "::warning::ANTHROPIC_API_KEY が未設定です（parse-event が動きません）"
+          fi
+          if [ -n "$IMPORT_EVENTS_TOKEN" ]; then
+            supabase secrets set --project-ref "$PROJECT_REF" IMPORT_EVENTS_TOKEN="$IMPORT_EVENTS_TOKEN"
+          else
+            echo "::warning::IMPORT_EVENTS_TOKEN が未設定です（import-events が受け付けません）"
+          fi
 
       - name: Deploy parse-event
         run: supabase functions deploy parse-event --project-ref "$PROJECT_REF"
+
+      # Muse から呼ばれるので Supabase のログイン確認は外し、関数の中で Bearer トークンを確かめる。
+      - name: Deploy import-events
+        run: supabase functions deploy import-events --no-verify-jwt --project-ref "$PROJECT_REF"

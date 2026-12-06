@@ -1,0 +1,92 @@
+-- Muse（Facebookグループの投稿から抜き出したイベント）を受け取る下書き置き場。
+-- 投稿者名や本文の抜粋はグループ内の情報なので、このテーブルは誰にも直接見せない（RLS有効・ポリシーなし）。
+-- 書き込みは import-events 関数（service_role）だけ、読み書きは管理者用の関数だけ。
+-- Supabase の SQL Editor に貼って一度実行する。何度実行しても壊れない。
+
+create table if not exists public.event_imports (
+  source_post_id text primary key,
+  payload jsonb not null,                 -- 受け取った1件そのまま
+  title text,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  location text,
+  description text,
+  apply_url text,
+  info_url text,
+  fee text,
+  application_deadline text,
+  is_external boolean not null default false,
+  post_type text,
+  author_name text,
+  post_url text,
+  posted_at timestamptz,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'skipped')),
+  event_id uuid references public.events(id) on delete set null,
+  first_seen_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  changed_at timestamptz                  -- 承認・見送りの後に、元の投稿の内容が変わった時刻
+);
+alter table public.event_imports enable row level security;
+revoke all on public.event_imports from anon, authenticated;
+
+-- import-events 関数から呼ぶ。p_rows は関数側で項目を整えた配列。
+create or replace function public.import_upsert_events(p_rows jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb;
+  old_payload jsonb;
+  n_new int := 0; n_upd int := 0; n_same int := 0;
+begin
+  for r in select * from jsonb_array_elements(p_rows) loop
+    select payload into old_payload from event_imports where source_post_id = r->>'source_post_id';
+    if not found then
+      insert into event_imports (source_post_id, payload, title, starts_at, ends_at, location, description,
+        apply_url, info_url, fee, application_deadline, is_external, post_type, author_name, post_url, posted_at)
+      values (r->>'source_post_id', r->'payload', r->>'title', (r->>'starts_at')::timestamptz, (r->>'ends_at')::timestamptz,
+        r->>'location', r->>'description', r->>'apply_url', r->>'info_url', r->>'fee', r->>'application_deadline',
+        coalesce((r->>'is_external')::boolean, false), r->>'post_type', r->>'author_name', r->>'post_url', (r->>'posted_at')::timestamptz);
+      n_new := n_new + 1;
+    elsif old_payload is distinct from r->'payload' then
+      update event_imports set payload = r->'payload', title = r->>'title',
+        starts_at = (r->>'starts_at')::timestamptz, ends_at = (r->>'ends_at')::timestamptz,
+        location = r->>'location', description = r->>'description', apply_url = r->>'apply_url', info_url = r->>'info_url',
+        fee = r->>'fee', application_deadline = r->>'application_deadline',
+        is_external = coalesce((r->>'is_external')::boolean, false), post_type = r->>'post_type',
+        author_name = r->>'author_name', post_url = r->>'post_url', posted_at = (r->>'posted_at')::timestamptz,
+        last_seen_at = now(),
+        changed_at = case when status <> 'pending' then now() else changed_at end
+      where source_post_id = r->>'source_post_id';
+      n_upd := n_upd + 1;
+    else
+      update event_imports set last_seen_at = now() where source_post_id = r->>'source_post_id';
+      n_same := n_same + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('new', n_new, 'updated', n_upd, 'unchanged', n_same);
+end $$;
+revoke all on function public.import_upsert_events(jsonb) from public, anon, authenticated;
+grant execute on function public.import_upsert_events(jsonb) to service_role;
+
+-- 管理画面：下書きの一覧（p_status が null なら全部）
+create or replace function public.admin_list_event_imports(p_status text)
+returns setof public.event_imports language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  return query select * from event_imports
+    where p_status is null or status = p_status or (p_status = 'changed' and changed_at is not null)
+    order by starts_at desc nulls last, posted_at desc nulls last;
+end $$;
+
+-- 管理画面：承認（イベントとして保存した後に、そのIDを結びつける）・見送り・下書きに戻す
+create or replace function public.admin_set_event_import(p_source_post_id text, p_status text, p_event_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  if p_status not in ('pending', 'approved', 'skipped') then raise exception 'bad status'; end if;
+  update event_imports set status = p_status, changed_at = null,
+    event_id = case when p_status = 'approved' then coalesce(p_event_id, event_id) else event_id end
+  where source_post_id = p_source_post_id;
+end $$;
+
+revoke all on function public.admin_list_event_imports(text), public.admin_set_event_import(text, text, uuid) from public, anon;
+grant execute on function public.admin_list_event_imports(text), public.admin_set_event_import(text, text, uuid) to authenticated;
