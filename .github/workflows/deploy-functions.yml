@@ -50,12 +50,12 @@ jobs:
           IMPORT_EVENTS_TOKEN: ${{ secrets.IMPORT_EVENTS_TOKEN }}
         run: |
           if [ -n "$ANTHROPIC_API_KEY" ]; then
-            supabase secrets set --project-ref "$PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
+            supabase secrets set --yes --project-ref "$PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
           else
             echo "::warning::ANTHROPIC_API_KEY が未設定です（parse-event が動きません）"
           fi
           if [ -n "$IMPORT_EVENTS_TOKEN" ]; then
-            supabase secrets set --project-ref "$PROJECT_REF" IMPORT_EVENTS_TOKEN="$IMPORT_EVENTS_TOKEN"
+            supabase secrets set --yes --project-ref "$PROJECT_REF" IMPORT_EVENTS_TOKEN="$IMPORT_EVENTS_TOKEN"
           else
             echo "::warning::IMPORT_EVENTS_TOKEN が未設定です（import-events が受け付けません）"
           fi
