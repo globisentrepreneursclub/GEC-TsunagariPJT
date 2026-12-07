@@ -61,8 +61,8 @@ jobs:
           fi
 
       - name: Deploy parse-event
-        run: supabase functions deploy parse-event --project-ref "$PROJECT_REF"
+        run: supabase functions deploy parse-event --yes --project-ref "$PROJECT_REF"
 
       # Muse から呼ばれるので Supabase のログイン確認は外し、関数の中で Bearer トークンを確かめる。
       - name: Deploy import-events
-        run: supabase functions deploy import-events --no-verify-jwt --project-ref "$PROJECT_REF"
+        run: supabase functions deploy import-events --yes --no-verify-jwt --project-ref "$PROJECT_REF"
