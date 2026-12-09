@@ -37,7 +37,10 @@
       <div class="flex flex-wrap items-center gap-2 mb-1">
         <span class="font-bold">📥 Facebookグループから届いた下書き</span>
         <span id="imp-count" class="text-xs text-gray-400"></span>
+        <button type="button" id="imp-copy-undated" onclick="copyUndated()" class="hidden ml-auto text-xs border border-yellow-400/60 text-yellow-300 rounded px-2 py-1"></button>
       </div>
+      <p id="imp-copy-msg" class="hidden text-xs text-gray-300 mb-2" role="status"></p>
+      <textarea id="imp-copy-box" class="hidden w-full text-xs bg-[#0f1117] border border-[#2a2d38] rounded px-2 py-1 mb-2" rows="4" readonly aria-label="日時が無い下書きの元投稿URL"></textarea>
       <p class="text-xs text-gray-400 mb-2">Muse が毎朝送ってくる投稿です。ポータルにはまだ出ていません。「フォームに読み込む」で下のフォームに入れ、投稿者名やグループ内向けの文章を整えてから保存すると公開されます。</p>
       <div id="imp-tabs" class="flex flex-wrap gap-1 mb-2" role="tablist"></div>
       <div id="imp-list"></div>
@@ -175,9 +178,26 @@ async function loadImports() {
   allImports = data || [];
   renderImports();
 }
+// 日時が無い下書き（公開済みを除く）の元投稿URLを、Muse に読み直してもらうためにまとめてコピーする
+function undatedImports() { return allImports.filter(r => !r.starts_at && r.status !== 'approved'); }
+async function copyUndated() {
+  const list = undatedImports().map(r => /^https?:\/\//i.test(r.post_url || '') ? r.post_url : 'post_id: ' + r.source_post_id).join('\n');
+  const box = $('imp-copy-box'), msg = $('imp-copy-msg');
+  box.value = list; box.classList.remove('hidden'); msg.classList.remove('hidden');
+  try {
+    await navigator.clipboard.writeText(list);
+    msg.textContent = '✅ ' + undatedImports().length + '件の元投稿URLをコピーしました。Muse に貼って、全文から日時を読み直してもらってください。';
+  } catch (_) {
+    box.select();
+    msg.textContent = '下の欄を全部選んでコピーし、Muse に貼ってください。';
+  }
+}
 function impInTab(r, tab) { return tab === 'changed' ? !!r.changed_at : r.status === tab; }
 function renderImports() {
   $('imp-count').textContent = '未確認 ' + allImports.filter(r => r.status === 'pending').length + '件';
+  const nUndated = undatedImports().length, copyBtn = $('imp-copy-undated');
+  copyBtn.textContent = '日時なし ' + nUndated + '件のURLをコピー';
+  copyBtn.classList.toggle('hidden', nUndated === 0);
   $('imp-tabs').innerHTML = IMP_TABS.map(([k, label]) => {
     const n = allImports.filter(r => impInTab(r, k)).length, on = k === impTab;
     return `<button type="button" role="tab" aria-selected="${on}" onclick="impTab='${k}';renderImports()" class="text-xs rounded px-3 py-1.5 border ${on ? 'bg-yellow-500 text-black border-yellow-500 font-bold' : 'border-[#2a2d38]'}">${label} ${n}</button>`;
