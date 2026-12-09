@@ -48,6 +48,27 @@ function tokyoTime(date: unknown, time: unknown): string | null {
   return isNaN(Date.parse(iso)) ? null : iso;
 }
 
+// Muse が event_date を空で送ってきたときの予備：タイトルや抜粋の「12/5」「12月5日 19:00」などから日時を拾う。
+// 年が無ければ、投稿日（無ければ今日）から見て一番近い、30日以上は過去にならない年にする。
+function dateFromText(text: string, base: Date): string | null {
+  const t = text.replace(/[０-９：／]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  const m = /(?:(20\d{2})\s*[\/年.-]\s*)?(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?/.exec(t);
+  if (!m) return null;
+  const month = Number(m[2]), day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const after = t.slice(m.index + m[0].length, m.index + m[0].length + 30);
+  const tm = /(\d{1,2})\s*(?::|時)\s*(\d{2})?/.exec(after);
+  const time = tm ? `${tm[1]}:${tm[2] ?? "00"}` : "";
+  let year = m[1] ? Number(m[1]) : Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" }).format(base));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  let iso = tokyoTime(`${year}-${pad(month)}-${pad(day)}`, time);
+  if (!m[1] && iso && Date.parse(iso) < base.getTime() - 30 * 86400_000) {
+    year += 1;
+    iso = tokyoTime(`${year}-${pad(month)}-${pad(day)}`, time);
+  }
+  return iso;
+}
+
 // 1件を event_imports の行に整える。post_id が無いもの・開催報告は null（取り込まない）。
 function toRow(item: Obj): Obj | "report" | null {
   const source = isObj(item.source) ? item.source : {};
@@ -56,10 +77,20 @@ function toRow(item: Obj): Obj | "report" | null {
   const postType = str(item.post_type, 20);
   if (postType === "開催報告") return "report";
 
+  const postedAtRaw = str(source.posted_at, 40);
+  const postedAtMs = postedAtRaw ? Date.parse(postedAtRaw) : NaN;
+
   const ev = isObj(item.event_date) ? item.event_date : {};
-  const startsAt = tokyoTime(ev.date, ev.start_time);
+  let startsAt = tokyoTime(ev.date, ev.start_time);
   let endsAt = tokyoTime(ev.date, ev.end_time);
   if (!ev.end_time || (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt))) endsAt = null;
+  let dateGuessed = false;
+  if (!startsAt) {
+    const base = isNaN(postedAtMs) ? new Date() : new Date(postedAtMs);
+    startsAt = dateFromText([str(ev.raw, 200), str(item.title, 200), str(item.excerpt, 400)].filter(Boolean).join("\n"), base);
+    endsAt = null;
+    dateGuessed = !!startsAt;
+  }
 
   const venue = str(item.venue, 200);
   const format = str(item.format, 40);
@@ -71,6 +102,7 @@ function toRow(item: Obj): Obj | "report" | null {
     ? item.all_dates_found.map((x) => (isObj(x) ? str(x.raw, 60) ?? str(x.date, 20) : str(x, 60))).filter(Boolean).join("、")
     : "";
   const lines = [
+    dateGuessed ? "※日時は本文から推定しました。確かめてください。" : "",
     fee ? `参加費：${fee}` : "",
     deadline ? `申込締切：${deadline}` : "",
     others ? `日程：${others}` : "",
@@ -80,7 +112,6 @@ function toRow(item: Obj): Obj | "report" | null {
 
   const links = isObj(item.links) ? item.links : {};
   const postUrl = httpUrl(source.post_url);
-  const postedAt = str(source.posted_at, 40);
 
   // 反応数・コメント数は毎日変わるので、変更の判定に使う payload からは外す。
   const { react_count: _r, comment_count: _c, ...stableSource } = source;
@@ -102,7 +133,9 @@ function toRow(item: Obj): Obj | "report" | null {
     post_type: postType,
     author_name: str(item.author_name, 100),
     post_url: postUrl,
-    posted_at: postedAt && !isNaN(Date.parse(postedAt)) ? new Date(postedAt).toISOString() : null,
+    posted_at: isNaN(postedAtMs) ? null : new Date(postedAtMs).toISOString(),
+    // 「その他」の投稿で日付がどこにも無いものは、イベントではない見込みが高いので、はじめから「見送り」に入れる（戻せる）。
+    initial_status: postType === "その他" && !startsAt ? "skipped" : "pending",
   };
 }
 

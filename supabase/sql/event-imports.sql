@@ -41,12 +41,15 @@ begin
     select payload into old_payload from event_imports where source_post_id = r->>'source_post_id';
     if not found then
       insert into event_imports (source_post_id, payload, title, starts_at, ends_at, location, description,
-        apply_url, info_url, fee, application_deadline, is_external, post_type, author_name, post_url, posted_at)
+        apply_url, info_url, fee, application_deadline, is_external, post_type, author_name, post_url, posted_at, status)
       values (r->>'source_post_id', r->'payload', r->>'title', (r->>'starts_at')::timestamptz, (r->>'ends_at')::timestamptz,
         r->>'location', r->>'description', r->>'apply_url', r->>'info_url', r->>'fee', r->>'application_deadline',
-        coalesce((r->>'is_external')::boolean, false), r->>'post_type', r->>'author_name', r->>'post_url', (r->>'posted_at')::timestamptz);
+        coalesce((r->>'is_external')::boolean, false), r->>'post_type', r->>'author_name', r->>'post_url', (r->>'posted_at')::timestamptz,
+        case when r->>'initial_status' = 'skipped' then 'skipped' else 'pending' end);
       n_new := n_new + 1;
-    elsif old_payload is distinct from r->'payload' then
+    -- 元の投稿が変わったとき、またはまだ誰も触っていない下書きのとき（読み取り方を直したら次の送信で反映される）は、項目を書き直す。
+    elsif old_payload is distinct from r->'payload'
+       or exists (select 1 from event_imports where source_post_id = r->>'source_post_id' and status = 'pending') then
       update event_imports set payload = r->'payload', title = r->>'title',
         starts_at = (r->>'starts_at')::timestamptz, ends_at = (r->>'ends_at')::timestamptz,
         location = r->>'location', description = r->>'description', apply_url = r->>'apply_url', info_url = r->>'info_url',
@@ -56,7 +59,7 @@ begin
         last_seen_at = now(),
         changed_at = case when status <> 'pending' then now() else changed_at end
       where source_post_id = r->>'source_post_id';
-      n_upd := n_upd + 1;
+      if old_payload is distinct from r->'payload' then n_upd := n_upd + 1; else n_same := n_same + 1; end if;
     else
       update event_imports set last_seen_at = now() where source_post_id = r->>'source_post_id';
       n_same := n_same + 1;
