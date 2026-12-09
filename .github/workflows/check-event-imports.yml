@@ -31,3 +31,8 @@ jobs:
           jq -n --arg q "$q" '{query: $q}' | curl -sS --fail-with-body \
             -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -c '.[]'
+          # 日付が無い下書きのうち、本文の抜粋やタイトルに日付らしき書き方があるものの数と、投稿の種類
+          q2="select payload->>'post_type' as post_type, (payload->>'excerpt' ~ '[0-9０-９]{1,2}[/／月][0-9０-９]{1,2}' or payload->>'title' ~ '[0-9０-９]{1,2}[/／月][0-9０-９]{1,2}') as has_date_text, count(*) as n from public.event_imports where starts_at is null group by 1,2 order by n desc"
+          jq -n --arg q "$q2" '{query: $q}' | curl -sS --fail-with-body \
+            -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -c '.[]'
