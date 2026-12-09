@@ -19,3 +19,15 @@ jobs:
           jq -n --arg q "$q" '{query: $q}' | curl -sS --fail-with-body \
             -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq .
+
+      # 日時が読めなかった下書きの、日付の「書き方」だけを見る。数字は 9 に、文字は種類だけに置き換えて中身は出さない。
+      - name: Date shapes of drafts without a date
+        run: |
+          mask="regexp_replace(regexp_replace(regexp_replace(left(coalesce(%s,'(null)'),40),'[0-9]','9','g'),'[A-Za-z]','a','g'),'[^9a:/\\-年月日時分〜~() .,、（）T+]','x','g')"
+          d=$(printf "$mask" "payload->'event_date'->>'date'")
+          s=$(printf "$mask" "payload->'event_date'->>'start_time'")
+          r=$(printf "$mask" "payload->'event_date'->>'raw'")
+          q="select $d as date_shape, $s as start_shape, $r as raw_shape, jsonb_typeof(payload->'event_date') as ev_type, jsonb_array_length(coalesce(payload->'all_dates_found','[]'::jsonb)) as n_dates, count(*) as n from public.event_imports where starts_at is null group by 1,2,3,4,5 order by n desc"
+          jq -n --arg q "$q" '{query: $q}' | curl -sS --fail-with-body \
+            -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -c '.[]'
