@@ -125,6 +125,9 @@ function toRow(item: Obj): Obj | "report" | null {
     ends_at: endsAt,
     location,
     description,
+    // 以下2つは画像探し用で、データベースには入れない
+    muse_image_url: museImage(item.image_url),
+    og_pages: (Array.isArray(links.other) ? links.other : []).slice(0, 5).map((x) => httpUrl(x)).filter(Boolean),
     apply_url: firstUrl(links.application),
     info_url: firstUrl(links.facebook_event) ?? postUrl,
     fee,
@@ -159,12 +162,21 @@ function publicHttpUrl(raw: string): URL | null {
   }
 }
 
+// 画像を探しに行くページ：申込URL → 詳細URL → 投稿にあったその他のリンク の順
 function ogCandidate(row: Obj): string | null {
-  for (const key of ["apply_url", "info_url"]) {
-    const u = typeof row[key] === "string" ? publicHttpUrl(row[key] as string) : null;
+  const pages = [row.apply_url, row.info_url, ...((row.og_pages as unknown[]) ?? [])];
+  for (const p of pages) {
+    const u = typeof p === "string" ? publicHttpUrl(p) : null;
     if (u && !OG_SKIP_HOSTS.test(u.hostname)) return u.href;
   }
   return null;
+}
+
+// Muse が送ってきた画像URL。https で、誰でも開ける場所のものだけ使う（Facebook の画像は非公開グループのものなので使わない）。
+const MUSE_IMG_SKIP_HOSTS = /(^|\.)(fbcdn\.net|facebook\.com|fb\.com|instagram\.com|cdninstagram\.com)$/i;
+function museImage(v: unknown): string | null {
+  const u = typeof v === "string" ? publicHttpUrl(v.trim()) : null;
+  return u && u.protocol === "https:" && !MUSE_IMG_SKIP_HOSTS.test(u.hostname) && u.href.length <= 1000 ? u.href : null;
 }
 
 const decodeEntities = (s: string) =>
@@ -235,11 +247,16 @@ async function attachOgImages(sb: ReturnType<typeof createClient>, rows: Obj[]):
       .in("source_post_id", ids.slice(i, i + 200));
     for (const k of data ?? []) known.set(k.source_post_id, k);
   }
+  let found = 0;
+  // Muse が画像URLを付けてきたものは、取りに行かずにそれを使う（毎回上書きしてよい）
+  for (const r of rows) {
+    if (r.muse_image_url) { r.og_checked = true; r.image_url = r.muse_image_url; found++; }
+  }
   const todo = rows.filter((r) => {
+    if (r.muse_image_url) return false;
     const k = known.get(r.source_post_id as string);
     return !k || !k.og_checked_at || k.apply_url !== r.apply_url || k.info_url !== r.info_url;
   }).slice(0, OG_MAX_PER_RUN);
-  let found = 0;
   for (let i = 0; i < todo.length; i += 5) {
     await Promise.all(todo.slice(i, i + 5).map(async (r) => {
       const page = ogCandidate(r);
