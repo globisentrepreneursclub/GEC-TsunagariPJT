@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Count drafts
         run: |
-          q="select status, count(*) as n, max(last_seen_at) as last_seen, count(*) filter (where starts_at is null) as no_date from public.event_imports group by status order by status"
+          q="select status, count(*) as n, max(last_seen_at) as last_seen, count(*) filter (where starts_at is null) as no_date, count(*) filter (where image_url is not null) as with_image, count(*) filter (where og_checked_at is null) as image_not_checked, count(distinct image_url) as distinct_images from public.event_imports group by status order by status"
           jq -n --arg q "$q" '{query: $q}' | curl -sS --fail-with-body \
             -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq .
