@@ -154,9 +154,13 @@ async function loadEvents() {
   const { data, error } = await sbClient.rpc('admin_list_events');
   if (error) { $('ev-list').textContent = '⚠️ ' + error.message; return; }
   allEvents = data || [];
+  // 同じ開始日時のイベントが2つ以上あれば、二重に公開している可能性を知らせる
+  const sameStart = new Map();
+  allEvents.forEach(e => sameStart.set(e.starts_at, (sameStart.get(e.starts_at) || 0) + 1));
   $('ev-list').innerHTML = allEvents.map(e => `<div class="flex flex-wrap items-center gap-2 border-t border-[#2a2d38] py-2">
     <span class="whitespace-nowrap text-gray-400">${esc(new Date(e.starts_at).toLocaleString('ja-JP'))}</span>
     <span class="font-bold">${esc(e.title)}</span>${e.is_published ? '' : '<span class="text-xs text-gray-500">（非公開）</span>'}
+    ${sameStart.get(e.starts_at) > 1 ? '<span class="text-[10px] border border-orange-400/60 text-orange-300 rounded px-1.5">同じ日時のイベントがほかにもあります（重複かも）</span>' : ''}
     <span class="ml-auto flex gap-2">
       <button onclick="editEvent('${esc(e.id)}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">編集</button>
       <button onclick="deleteEvent('${esc(e.id)}')" class="text-xs text-red-400 border border-red-400/40 rounded px-2 py-1">削除</button>
@@ -220,12 +224,19 @@ function buildGroups() {
   const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
   const meta = rows.map(r => ({
     n: normTitle(r.title), day: r.starts_at ? jstDay(r.starts_at) : null,
+    at: r.starts_at ? new Date(r.starts_at).getTime() : null,
     dups: new Set(((r.payload && r.payload.duplicate_post_ids) || []).map(String)),
   }));
+  // 片方のタイトルがもう片方に丸ごと含まれる（「GECカフェ2026」と「…参加者募集】…GECカフェ2026」など）
+  const contains = (a, b) => { const [s, l] = a.length <= b.length ? [a, b] : [b, a]; return s.length >= 4 && l.includes(s); };
+  const sameLink = (x, y) => (x.apply_url && x.apply_url === y.apply_url) || (x.image_url && x.image_url === y.image_url);
   for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
     const a = meta[i], b = meta[j];
+    const sameTime = a.at !== null && a.at === b.at;
     const same = a.dups.has(rows[j].source_post_id) || b.dups.has(rows[i].source_post_id)
       || (a.day && a.day === b.day && titleSim(a.n, b.n) >= 0.5)
+      // 開催日時（分まで）が同じなら、タイトルの包含・申込URLや画像の一致・ゆるい類似のどれかで同じとみなす
+      || (sameTime && (contains(a.n, b.n) || sameLink(rows[i], rows[j]) || titleSim(a.n, b.n) >= 0.3))
       || (a.n.length >= 6 && a.n === b.n && (!a.day || !b.day));
     if (same) parent[find(i)] = find(j);
   }

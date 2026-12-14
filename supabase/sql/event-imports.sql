@@ -101,6 +101,15 @@ begin
     having count(distinct coalesce((starts_at at time zone 'Asia/Tokyo')::date::text, title)) >= 2
   on conflict do nothing;
 
+  -- 1件だけでも、ファイル名がサイト共通の画像らしく（og_image.jpg、ogp.png、default.png など）、
+  -- 申込ページとは別のサイトの画像なら、会場・団体のサイトの画像とみなす（申込ページ自身のサイトの画像は、イベント専用サイトのことが多いので残す）
+  insert into event_image_blocklist (image_url, reason)
+    select distinct image_url, 'site_default' from event_imports
+    where image_url ~* '/(og[_-]?image|ogp|og|share|default|common|no[_-]?image)([_-][a-z0-9]+)?\.(jpe?g|png|webp|gif)(\?|$)'
+      and (apply_url is null
+        or substring(apply_url from '^https?://(?:www\.)?([^/:]+)') is distinct from substring(image_url from '^https?://(?:www\.)?([^/:]+)'))
+  on conflict do nothing;
+
   -- 公開済みイベントのうち、下書きから来た共通画像だけを外す（管理画面で手で入れた別の画像はそのまま）
   update events e set image_url = null
     where e.image_url in (select image_url from event_image_blocklist)
