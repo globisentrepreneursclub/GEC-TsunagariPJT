@@ -91,5 +91,57 @@ begin
   where source_post_id = p_source_post_id;
 end $$;
 
-revoke all on function public.admin_list_event_imports(text), public.admin_set_event_import(text, text, uuid) from public, anon;
-grant execute on function public.admin_list_event_imports(text), public.admin_set_event_import(text, text, uuid) to authenticated;
+-- 管理画面：まとめて公開。p_groups は [{id: 公開する下書き, dups: [同じ内容の下書き, ...]}, ...]。
+-- 公開した下書きは approved、同じ内容の下書きは同じイベントに結びつけて skipped にする。
+-- p_with_excerpt が false なら、説明には参加費と申込締切だけを載せる（投稿の本文はグループ内の情報なので）。
+create or replace function public.admin_publish_imports(p_groups jsonb, p_with_excerpt boolean)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  g jsonb;
+  r event_imports;
+  v uuid;
+  n int := 0;
+  descr text;
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  for g in select * from jsonb_array_elements(coalesce(p_groups, '[]'::jsonb)) loop
+    select * into r from event_imports
+      where source_post_id = g->>'id' and status = 'pending' and starts_at is not null;
+    if not found then continue; end if;
+    if p_with_excerpt then
+      descr := nullif(trim(regexp_replace(coalesce(r.description, ''), '^※日時は本文から推定しました。確かめてください。\n?', '')), '');
+    else
+      descr := nullif(concat_ws(E'\n',
+        case when r.fee is not null then '参加費：' || r.fee end,
+        case when r.application_deadline is not null then '申込締切：' || r.application_deadline end), '');
+    end if;
+    insert into events (title, starts_at, ends_at, location, description, apply_url, info_url, tags, is_published)
+    values (r.title, r.starts_at, r.ends_at, r.location, descr,
+      case when r.apply_url ~* '^https?://' then r.apply_url end,
+      case when r.info_url ~* '^https?://' then r.info_url end,
+      '{}', true)
+    returning id into v;
+    update event_imports set status = 'approved', event_id = v, changed_at = null where source_post_id = r.source_post_id;
+    update event_imports set status = 'skipped', event_id = v, changed_at = null
+      where status = 'pending' and source_post_id in (select jsonb_array_elements_text(coalesce(g->'dups', '[]'::jsonb)));
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- 管理画面：まとめて見送る（同じ内容の公開済みイベントがあれば、そのIDに結びつける）
+create or replace function public.admin_skip_imports(p_ids text[], p_event_id uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  update event_imports set status = 'skipped', changed_at = null, event_id = coalesce(p_event_id, event_id)
+    where source_post_id = any(p_ids) and status = 'pending';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+revoke all on function public.admin_list_event_imports(text), public.admin_set_event_import(text, text, uuid),
+  public.admin_publish_imports(jsonb, boolean), public.admin_skip_imports(text[], uuid) from public, anon;
+grant execute on function public.admin_list_event_imports(text), public.admin_set_event_import(text, text, uuid),
+  public.admin_publish_imports(jsonb, boolean), public.admin_skip_imports(text[], uuid) to authenticated;

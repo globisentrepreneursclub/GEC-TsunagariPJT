@@ -41,8 +41,9 @@
       </div>
       <p id="imp-copy-msg" class="hidden text-xs text-gray-300 mb-2" role="status"></p>
       <textarea id="imp-copy-box" class="hidden w-full text-xs bg-[#0f1117] border border-[#2a2d38] rounded px-2 py-1 mb-2" rows="4" readonly aria-label="日時が無い下書きの元投稿URL"></textarea>
-      <p class="text-xs text-gray-400 mb-2">Muse が毎朝送ってくる投稿です。ポータルにはまだ出ていません。「フォームに読み込む」で下のフォームに入れ、投稿者名やグループ内向けの文章を整えてから保存すると公開されます。</p>
+      <p class="text-xs text-gray-400 mb-2">Muse が毎朝送ってくる投稿です。公開するまでポータルには出ません。同じ内容の投稿は1つにまとめています。印を付けて「選んだものを公開」でまとめて公開するか、「フォームで整えてから公開」で1件ずつ整えられます。</p>
       <div id="imp-tabs" class="flex flex-wrap gap-1 mb-2" role="tablist"></div>
+      <div id="imp-bulk" class="hidden mb-2 p-2 rounded bg-[#0f1117] border border-[#2a2d38]"></div>
       <div id="imp-list"></div>
     </div>
     <div class="mb-4 bg-[#151822] border border-[#2a2d38] rounded-lg p-3 text-sm">
@@ -162,7 +163,7 @@ async function loadEvents() {
 }
 function resetEventForm() {
   $('ev-form').reset(); $('ev-id').value = ''; $('ev-pub').checked = true;
-  importingId = null; $('ev-import-note').classList.add('hidden');
+  importingId = null; importingDups = []; $('ev-import-note').classList.add('hidden');
 }
 
 // ===== Facebookグループから届いた下書き（import-events 関数が入れたもの） =====
@@ -193,38 +194,184 @@ async function copyUndated() {
   }
 }
 function impInTab(r, tab) { return tab === 'changed' ? !!r.changed_at : r.status === tab; }
+
+// --- 同じ内容の下書きをまとめる ---
+// 次のどれかなら同じイベントとみなす：Muse が duplicate_post_ids で同じと言っている／開催日が同じでタイトルがよく似ている／
+// 日付が片方に無く、タイトル（告知の言い回しを除く）が完全に同じ。公開済みの下書きとも比べる。
+let impGroups = new Map(), impSel = new Set(), impShowPast = false, impWithExcerpt = false, importingDups = [];
+const jstDay = d => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date(d));
+function normTitle(t) {
+  return String(t || '').normalize('NFKC').toLowerCase()
+    .replace(/再告知|再掲|リマインド|締め?切り?間近|満席|残り\d+席|募集開始|お知らせ|ご案内|拡散希望|本日|明日/g, '')
+    .replace(/[\s\p{P}\p{S}]/gu, '');
+}
+function bigrams(s) { const b = new Set(); for (let i = 0; i < s.length - 1; i++) b.add(s.slice(i, i + 2)); if (s.length === 1) b.add(s); return b; }
+function titleSim(a, b) {
+  if (!a || !b) return 0; if (a === b) return 1;
+  const A = bigrams(a), B = bigrams(b); let k = 0; A.forEach(x => { if (B.has(x)) k++; });
+  return k / (A.size + B.size - k);
+}
+const isGuessed = r => /^※日時は本文から推定/.test(r.description || '');
+const repScore = r => (r.starts_at ? 8 : 0) + (r.apply_url ? 4 : 0) + (isGuessed(r) ? 0 : 2) + (r.location ? 1 : 0);
+function buildGroups() {
+  const rows = allImports.filter(r => r.status === 'pending' || r.status === 'approved');
+  const parent = rows.map((_, i) => i);
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const meta = rows.map(r => ({
+    n: normTitle(r.title), day: r.starts_at ? jstDay(r.starts_at) : null,
+    dups: new Set(((r.payload && r.payload.duplicate_post_ids) || []).map(String)),
+  }));
+  for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+    const a = meta[i], b = meta[j];
+    const same = a.dups.has(rows[j].source_post_id) || b.dups.has(rows[i].source_post_id)
+      || (a.day && a.day === b.day && titleSim(a.n, b.n) >= 0.5)
+      || (a.n.length >= 6 && a.n === b.n && (!a.day || !b.day));
+    if (same) parent[find(i)] = find(j);
+  }
+  const byRoot = new Map();
+  rows.forEach((r, i) => { const k = find(i); if (!byRoot.has(k)) byRoot.set(k, []); byRoot.get(k).push(r); });
+  impGroups = new Map();
+  byRoot.forEach(list => {
+    const pend = list.filter(r => r.status === 'pending')
+      .sort((a, b) => repScore(b) - repScore(a) || String(b.posted_at || '').localeCompare(String(a.posted_at || '')));
+    if (!pend.length) return;
+    impGroups.set(pend[0].source_post_id, { rep: pend[0], dups: pend.slice(1), approved: list.find(r => r.status === 'approved') || null });
+  });
+  for (const id of [...impSel]) if (!impGroups.has(id)) impSel.delete(id);
+}
+const isPast = r => r.starts_at && new Date(r.starts_at).getTime() < Date.now() - 12 * 3600_000;
+
+const BADGE = 'text-[10px] border rounded px-1.5';
+function impBadges(r) {
+  return [
+    r.is_external ? `<span class="${BADGE} border-sky-400/60 text-sky-300">外部イベント</span>` : '',
+    r.post_type ? `<span class="${BADGE} border-[#2a2d38] text-gray-300">${esc(r.post_type)}</span>` : '',
+    r.fee ? `<span class="${BADGE} border-[#2a2d38] text-gray-300">${esc(r.fee)}</span>` : '',
+    isGuessed(r) ? `<span class="${BADGE} border-orange-400/60 text-orange-300">日時は本文から推定</span>` : '',
+    r.changed_at ? `<span class="${BADGE} border-yellow-400/60 text-yellow-300">元の投稿が更新されました</span>` : '',
+  ].join(' ');
+}
+const impWhen = r => r.starts_at ? new Date(r.starts_at).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }) : '日時不明';
+const impPost = r => /^https?:\/\//i.test(r.post_url || '') ? `<a href="${esc(r.post_url)}" target="_blank" rel="noopener" class="underline text-gray-400">元の投稿</a>` : '';
+function impMeta(r) {
+  const post = impPost(r);
+  return `<div class="text-xs text-gray-400 mt-0.5">${r.location ? esc(r.location) + '・' : ''}投稿：${esc(r.author_name || '不明')}（運営だけに表示）${post ? '・' + post : ''}</div>`;
+}
+const impExcerpt = r => r.description ? `<details class="text-xs text-gray-300 mt-1"><summary class="cursor-pointer text-gray-400">本文の抜粋</summary><p class="whitespace-pre-wrap mt-1">${esc(r.description)}</p></details>` : '';
+
 function renderImports() {
-  $('imp-count').textContent = '未確認 ' + allImports.filter(r => r.status === 'pending').length + '件';
+  buildGroups();
+  $('imp-count').textContent = '未確認 ' + impGroups.size + '件' + (allImports.filter(r => r.status === 'pending').length > impGroups.size ? '（同じ内容をまとめた数）' : '');
   const nUndated = undatedImports().length, copyBtn = $('imp-copy-undated');
   copyBtn.textContent = '日時なし ' + nUndated + '件のURLをコピー';
   copyBtn.classList.toggle('hidden', nUndated === 0);
   $('imp-tabs').innerHTML = IMP_TABS.map(([k, label]) => {
-    const n = allImports.filter(r => impInTab(r, k)).length, on = k === impTab;
+    const n = k === 'pending' ? impGroups.size : allImports.filter(r => impInTab(r, k)).length, on = k === impTab;
     return `<button type="button" role="tab" aria-selected="${on}" onclick="impTab='${k}';renderImports()" class="text-xs rounded px-3 py-1.5 border ${on ? 'bg-yellow-500 text-black border-yellow-500 font-bold' : 'border-[#2a2d38]'}">${label} ${n}</button>`;
   }).join('');
+  if (impTab === 'pending') { renderPendingGroups(); return; }
+  $('imp-bulk').classList.add('hidden');
   const rows = allImports.filter(r => impInTab(r, impTab));
   $('imp-list').innerHTML = rows.map(r => {
-    const when = r.starts_at ? new Date(r.starts_at).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }) : '日時不明';
-    const badges = [
-      r.is_external ? '<span class="text-[10px] border border-sky-400/60 text-sky-300 rounded px-1.5">外部イベント</span>' : '',
-      r.post_type ? `<span class="text-[10px] border border-[#2a2d38] text-gray-300 rounded px-1.5">${esc(r.post_type)}</span>` : '',
-      r.fee ? `<span class="text-[10px] border border-[#2a2d38] text-gray-300 rounded px-1.5">${esc(r.fee)}</span>` : '',
-      r.changed_at ? '<span class="text-[10px] border border-yellow-400/60 text-yellow-300 rounded px-1.5">元の投稿が更新されました</span>' : '',
-    ].join(' ');
-    const post = /^https?:\/\//i.test(r.post_url || '') ? `<a href="${esc(r.post_url)}" target="_blank" rel="noopener" class="underline text-gray-400">元の投稿</a>` : '';
     const id = esc(r.source_post_id);
     const actions = r.status === 'skipped'
       ? `<button type="button" onclick="setImport('${id}','pending')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">未確認に戻す</button>`
       : `<button type="button" onclick="loadImportToForm('${id}')" class="text-xs bg-yellow-500 text-black font-bold rounded px-2 py-1">フォームに読み込む</button>` +
-        (r.status === 'pending' ? `<button type="button" onclick="setImport('${id}','skipped')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">見送る</button>` : '') +
         (r.changed_at ? `<button type="button" onclick="setImport('${id}','${esc(r.status)}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">確認した</button>` : '');
     return `<div class="border-t border-[#2a2d38] py-2">
-      <div class="flex flex-wrap items-center gap-2"><span class="whitespace-nowrap text-gray-400">${esc(when)}</span><span class="font-bold">${esc(r.title)}</span>${badges}</div>
-      <div class="text-xs text-gray-400 mt-0.5">${r.location ? esc(r.location) + '・' : ''}投稿：${esc(r.author_name || '不明')}（運営だけに表示）${post ? '・' + post : ''}</div>
-      ${r.description ? `<details class="text-xs text-gray-300 mt-1"><summary class="cursor-pointer text-gray-400">本文の抜粋</summary><p class="whitespace-pre-wrap mt-1">${esc(r.description)}</p></details>` : ''}
+      <div class="flex flex-wrap items-center gap-2"><span class="whitespace-nowrap text-gray-400">${esc(impWhen(r))}</span><span class="font-bold">${esc(r.title)}</span>${impBadges(r)}</div>
+      ${impMeta(r)}${impExcerpt(r)}
       <div class="flex flex-wrap gap-2 mt-1.5">${actions}</div>
     </div>`;
   }).join('') || '<span class="text-gray-500">ここに入るものはありません。</span>';
+}
+
+function renderPendingGroups() {
+  const all = [...impGroups.values()];
+  const past = all.filter(g => isPast(g.rep));
+  const shown = (impShowPast ? all : all.filter(g => !isPast(g.rep)))
+    .sort((a, b) => (a.rep.starts_at ? 0 : 1) - (b.rep.starts_at ? 0 : 1) || String(a.rep.starts_at || '').localeCompare(String(b.rep.starts_at || '')));
+  const nDup = all.reduce((s, g) => s + g.dups.length, 0);
+  const bulk = $('imp-bulk');
+  bulk.classList.remove('hidden');
+  bulk.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" onclick="impSelectUpcoming()" class="text-xs border border-[#2a2d38] rounded px-2 py-1.5">これから開催のものを全部選ぶ</button>
+      <button type="button" onclick="impSel.clear();renderImports()" class="text-xs border border-[#2a2d38] rounded px-2 py-1.5">選択を外す</button>
+      <span class="text-xs text-gray-300">${impSel.size}件を選択中</span>
+      <span class="ml-auto flex flex-wrap gap-2">
+        <button type="button" onclick="skipSelected()" ${impSel.size ? '' : 'disabled'} class="text-xs border border-[#2a2d38] rounded px-3 py-1.5 disabled:opacity-40">選んだものを見送る</button>
+        <button type="button" onclick="publishSelected()" ${impSel.size ? '' : 'disabled'} class="text-xs bg-yellow-500 text-black font-bold rounded px-3 py-1.5 disabled:opacity-40">選んだものを公開</button>
+      </span>
+    </div>
+    <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-gray-300">
+      <label class="flex items-center gap-1"><input type="checkbox" ${impWithExcerpt ? 'checked' : ''} onchange="impWithExcerpt=this.checked"> 説明に本文の抜粋も載せる（外すと参加費と申込締切だけ）</label>
+      <label class="flex items-center gap-1"><input type="checkbox" ${impShowPast ? 'checked' : ''} onchange="impShowPast=this.checked;renderImports()"> 終わったイベントも表示（${past.length}件）</label>
+      ${nDup ? `<span class="text-gray-400">同じ内容の投稿 ${nDup}件を、まとめて表示しています</span>` : ''}
+    </div>
+    <p id="imp-bulk-msg" class="text-xs text-yellow-300 mt-1" role="status"></p>`;
+  $('imp-list').innerHTML = shown.map(g => {
+    const r = g.rep, id = esc(r.source_post_id), checked = impSel.has(r.source_post_id);
+    const dupIds = g.dups.map(d => d.source_post_id);
+    const dupList = g.dups.length ? `<details class="text-xs mt-1"><summary class="cursor-pointer text-sky-300">同じ内容の投稿 ${g.dups.length}件（まとめて扱います）</summary>
+      ${g.dups.map(d => `<div class="text-gray-400 mt-1">・${esc(impWhen(d))} ${esc(d.title)}（${esc(d.author_name || '不明')}）${impPost(d) ? ' ' + impPost(d) : ''}</div>`).join('')}</details>` : '';
+    const sameAsPublished = g.approved ? `<div class="text-xs text-sky-300 mt-1">✔ 公開済みのイベント「${esc(g.approved.title)}」と同じ内容です</div>` : '';
+    const actions = g.approved
+      ? `<button type="button" onclick="skipGroup('${id}', true)" class="text-xs bg-yellow-500 text-black font-bold rounded px-2 py-1">重複として見送る</button>
+         <button type="button" onclick="loadImportToForm('${id}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">別のイベントとしてフォームに読み込む</button>`
+      : `<button type="button" onclick="loadImportToForm('${id}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">フォームで整えてから公開</button>
+         <button type="button" onclick="skipGroup('${id}', false)" class="text-xs border border-[#2a2d38] rounded px-2 py-1">見送る</button>`;
+    return `<div class="border-t border-[#2a2d38] py-2 flex gap-2">
+      <input type="checkbox" class="mt-1 w-4 h-4 shrink-0" aria-label="${esc(r.title)} を選ぶ" ${checked ? 'checked' : ''} ${g.approved ? 'disabled' : ''} onchange="impToggle('${id}', this.checked)">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2"><span class="whitespace-nowrap ${r.starts_at ? 'text-gray-400' : 'text-orange-300'}">${esc(impWhen(r))}</span><span class="font-bold">${esc(r.title)}</span>${impBadges(r)}</div>
+        ${impMeta(r)}${sameAsPublished}${dupList}${impExcerpt(r)}
+        <div class="flex flex-wrap gap-2 mt-1.5">${actions}</div>
+      </div>
+    </div>`;
+  }).join('') || '<span class="text-gray-500">ここに入るものはありません。</span>';
+}
+function impToggle(id, on) { if (on) impSel.add(id); else impSel.delete(id); renderImports(); }
+// 日時があり（推定は除く）、これから開催で、公開済みと重ならないものを全部選ぶ
+function impSelectUpcoming() {
+  impGroups.forEach((g, id) => { if (g.rep.starts_at && !isPast(g.rep) && !isGuessed(g.rep) && !g.approved) impSel.add(id); });
+  renderImports();
+}
+async function publishSelected() {
+  const groups = [...impSel].map(id => impGroups.get(id)).filter(Boolean);
+  const ready = groups.filter(g => g.rep.starts_at && !g.approved);
+  const noDate = groups.length - ready.length;
+  if (!ready.length) { alert('日時が入っているものがありません。日時の無いものは「フォームで整えてから公開」で日時を入れてください。'); return; }
+  const guessed = ready.filter(g => isGuessed(g.rep)).length;
+  const msg = `${ready.length}件をポータルに公開します。` +
+    (impWithExcerpt ? '説明に本文の抜粋も載せます（投稿者名などが入っていないか確かめてください）。' : '説明には参加費と申込締切だけを載せ、投稿の本文は載せません。') +
+    (guessed ? `\nうち${guessed}件は日時を本文から推定しています。` : '') +
+    (noDate ? `\n日時の無い${noDate}件は公開しません。` : '');
+  if (!confirm(msg)) return;
+  const { data, error } = await sbClient.rpc('admin_publish_imports', {
+    p_groups: ready.map(g => ({ id: g.rep.source_post_id, dups: g.dups.map(d => d.source_post_id) })),
+    p_with_excerpt: impWithExcerpt,
+  });
+  if (error) { alert('公開に失敗しました: ' + error.message); return; }
+  impSel.clear();
+  await Promise.all([loadImports(), loadEvents()]);
+  const m = $('imp-bulk-msg'); if (m) m.textContent = `✅ ${data}件を公開しました。ポータルのイベント欄に出ています。`;
+}
+async function skipIds(ids, eventId) {
+  const { error } = await sbClient.rpc('admin_skip_imports', { p_ids: ids, p_event_id: eventId || null });
+  if (error) { alert('見送りに失敗しました: ' + error.message); return false; }
+  return true;
+}
+async function skipGroup(id, asDuplicate) {
+  const g = impGroups.get(id); if (!g) return;
+  const ids = [g.rep, ...g.dups].map(r => r.source_post_id);
+  if (await skipIds(ids, asDuplicate && g.approved ? g.approved.event_id : null)) { impSel.delete(id); loadImports(); }
+}
+async function skipSelected() {
+  const groups = [...impSel].map(id => impGroups.get(id)).filter(Boolean);
+  if (!groups.length || !confirm(`${groups.length}件を見送ります（同じ内容の投稿もまとめて見送ります）。「見送り」タブから戻せます。`)) return;
+  const ids = groups.flatMap(g => [g.rep, ...g.dups].map(r => r.source_post_id));
+  if (await skipIds(ids, null)) { impSel.clear(); loadImports(); }
 }
 function loadImportToForm(id) {
   const r = allImports.find(x => x.source_post_id === id); if (!r) return;
@@ -232,6 +379,9 @@ function loadImportToForm(id) {
   // 公開済みのものは、結びついたイベントを上書きする
   if (r.event_id && allEvents.some(e => e.id === r.event_id)) $('ev-id').value = r.event_id;
   importingId = id;
+  const g = impGroups.get(id);
+  // 「公開済みと同じ」グループを別のイベントとして読み込むときは、重複扱いにしない
+  importingDups = g && !g.approved ? g.dups.map(d => d.source_post_id) : [];
   const note = $('ev-import-note');
   note.textContent = '📥 下書き「' + r.title + '」を読み込みました。グループ内向けの文章（投稿者名など）を整えてから保存してください。' + (r.starts_at ? '' : ' 開始日時は読み取れなかったので入れてください。');
   note.classList.remove('hidden');
@@ -285,7 +435,7 @@ function fillEventForm(e) {
 
 async function saveEvent(ev) {
   ev.preventDefault();
-  const fromImport = importingId;
+  const fromImport = importingId, fromDups = importingDups;
   const { data: savedId, error } = await sbClient.rpc('admin_save_event', {
     p_id: $('ev-id').value || null, p_title: $('ev-title').value.trim(),
     p_starts_at: new Date($('ev-start').value).toISOString(), p_ends_at: $('ev-end').value ? new Date($('ev-end').value).toISOString() : null,
@@ -295,7 +445,10 @@ async function saveEvent(ev) {
   });
   if (error) { alert('保存に失敗しました: ' + error.message); return; }
   resetEventForm(); loadEvents();
-  if (fromImport) setImport(fromImport, 'approved', savedId);
+  if (fromImport) {
+    if (fromDups.length) await skipIds(fromDups, savedId);
+    setImport(fromImport, 'approved', savedId);
+  }
 }
 async function deleteEvent(id) {
   if (!confirm('このイベントを削除しますか？')) return;
