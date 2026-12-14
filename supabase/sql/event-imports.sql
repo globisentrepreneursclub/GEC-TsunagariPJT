@@ -75,17 +75,48 @@ begin
       n_same := n_same + 1;
     end if;
   end loop;
+  perform public.refresh_event_images();
+  return jsonb_build_object('new', n_new, 'updated', n_upd, 'unchanged', n_same);
+end $$;
+
+-- ===== サムネイルの整理 =====
+-- 会場や主催団体のサイト共通の画像（SHIBUYA QWS など）は、表紙として弱いので使わない。
+-- 「開催日の違う2つ以上のイベントで同じ画像」なら共通画像とみなして覚えておき、下書きからも公開済みイベントからも外す
+-- （ポータルでは自動の表紙になる）。同じイベントの重複投稿どうしで同じ画像なのは問題ない。
+create table if not exists public.event_image_blocklist (
+  image_url text primary key,
+  reason text not null default 'shared',
+  created_at timestamptz not null default now()
+);
+alter table public.event_image_blocklist enable row level security;
+revoke all on public.event_image_blocklist from anon, authenticated;
+
+create or replace function public.refresh_event_images()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into event_image_blocklist (image_url)
+    select image_url from event_imports
+    where image_url is not null
+    group by image_url
+    having count(distinct coalesce((starts_at at time zone 'Asia/Tokyo')::date::text, title)) >= 2
+  on conflict do nothing;
+
+  -- 公開済みイベントのうち、下書きから来た共通画像だけを外す（管理画面で手で入れた別の画像はそのまま）
+  update events e set image_url = null
+    where e.image_url in (select image_url from event_image_blocklist)
+      and exists (select 1 from event_imports i where i.event_id = e.id and i.image_url = e.image_url);
+  update event_imports set image_url = null where image_url in (select image_url from event_image_blocklist);
+
   -- 公開済みのイベントに画像が無く、後から下書きの方に画像が取れたら、イベントにも付ける（手で入れた画像は上書きしない）
   update events e set image_url = i.image_url
     from event_imports i
     where i.event_id = e.id and i.status = 'approved' and e.image_url is null and i.image_url ~* '^https://';
-  return jsonb_build_object('new', n_new, 'updated', n_upd, 'unchanged', n_same);
 end $$;
+revoke all on function public.refresh_event_images() from public, anon, authenticated;
+grant execute on function public.refresh_event_images() to service_role;
 
--- いま公開済みのイベントにも、この場で一度反映しておく（何度流しても同じ結果）
-update public.events e set image_url = i.image_url
-  from public.event_imports i
-  where i.event_id = e.id and i.status = 'approved' and e.image_url is null and i.image_url ~* '^https://';
+-- いまのデータにも、この場で一度反映しておく（何度流しても同じ結果）
+select public.refresh_event_images();
 revoke all on function public.import_upsert_events(jsonb) from public, anon, authenticated;
 grant execute on function public.import_upsert_events(jsonb) to service_role;
 
