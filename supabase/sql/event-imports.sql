@@ -75,8 +75,17 @@ begin
       n_same := n_same + 1;
     end if;
   end loop;
+  -- 公開済みのイベントに画像が無く、後から下書きの方に画像が取れたら、イベントにも付ける（手で入れた画像は上書きしない）
+  update events e set image_url = i.image_url
+    from event_imports i
+    where i.event_id = e.id and i.status = 'approved' and e.image_url is null and i.image_url ~* '^https://';
   return jsonb_build_object('new', n_new, 'updated', n_upd, 'unchanged', n_same);
 end $$;
+
+-- いま公開済みのイベントにも、この場で一度反映しておく（何度流しても同じ結果）
+update public.events e set image_url = i.image_url
+  from public.event_imports i
+  where i.event_id = e.id and i.status = 'approved' and e.image_url is null and i.image_url ~* '^https://';
 revoke all on function public.import_upsert_events(jsonb) from public, anon, authenticated;
 grant execute on function public.import_upsert_events(jsonb) to service_role;
 
