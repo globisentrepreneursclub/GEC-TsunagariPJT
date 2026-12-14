@@ -91,6 +91,19 @@ create table if not exists public.event_image_blocklist (
 alter table public.event_image_blocklist enable row level security;
 revoke all on public.event_image_blocklist from anon, authenticated;
 
+-- 画像がイベント専用のサイトのものか：申込ページと同じサイト、またはサイト名（例 techgala）がタイトルに入っている
+create or replace function public.event_image_is_event_site(p_img text, p_apply_url text, p_title text)
+returns boolean language sql immutable as $$
+  select coalesce(
+    substring(p_img from '^https?://(?:www\.)?([^/:]+)') = substring(p_apply_url from '^https?://(?:www\.)?([^/:]+)'), false)
+    or coalesce((
+      length(regexp_replace(lower(split_part(substring(p_img from '^https?://(?:www\.)?([^/:]+)'), '.', 1)), '[^a-z0-9]', '', 'g')) >= 4
+      and position(
+        regexp_replace(lower(split_part(substring(p_img from '^https?://(?:www\.)?([^/:]+)'), '.', 1)), '[^a-z0-9]', '', 'g')
+        in regexp_replace(lower(coalesce(p_title, '')), '[^a-z0-9]', '', 'g')) > 0
+    ), false)
+$$;
+
 create or replace function public.refresh_event_images()
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -102,13 +115,26 @@ begin
   on conflict do nothing;
 
   -- 1件だけでも、ファイル名がサイト共通の画像らしく（og_image.jpg、ogp.png、default.png など）、
-  -- 申込ページとは別のサイトの画像なら、会場・団体のサイトの画像とみなす（申込ページ自身のサイトの画像は、イベント専用サイトのことが多いので残す）
+  -- イベント専用のサイトでもない画像なら、会場・団体のサイトの画像とみなす。
+  -- イベント専用のサイト＝申込ページと同じサイト、またはサイト名がタイトルに入っている（TechGALA と techgala.jp など）。
+  -- 画像は、外した後でも分かるように、Muse が送ってきた元の値（payload）も見る。
   insert into event_image_blocklist (image_url, reason)
-    select distinct image_url, 'site_default' from event_imports
-    where image_url ~* '/(og[_-]?image|ogp|og|share|default|common|no[_-]?image)([_-][a-z0-9]+)?\.(jpe?g|png|webp|gif)(\?|$)'
-      and (apply_url is null
-        or substring(apply_url from '^https?://(?:www\.)?([^/:]+)') is distinct from substring(image_url from '^https?://(?:www\.)?([^/:]+)'))
+    select distinct img, 'site_default' from (
+      select coalesce(image_url, payload->>'image_url') as img, apply_url, title from event_imports
+    ) s
+    where img ~* '/(og[_-]?image|ogp|og|share|default|common|no[_-]?image)([_-][a-z0-9]+)?\.(jpe?g|png|webp|gif)(\?|$)'
+      and not public.event_image_is_event_site(img, apply_url, title)
   on conflict do nothing;
+  -- 前の決まりで外してしまった、イベント専用サイトの画像を戻す
+  delete from event_image_blocklist b
+    where b.reason = 'site_default'
+      and exists (select 1 from event_imports i
+        where coalesce(i.image_url, i.payload->>'image_url') = b.image_url
+          and public.event_image_is_event_site(b.image_url, i.apply_url, i.title));
+  update event_imports set image_url = payload->>'image_url'
+    where image_url is null and payload->>'image_url' ~* '^https://'
+      and payload->>'image_url' !~* '^https://([^/]*\.)?(fbcdn\.net|facebook\.com|fb\.com|instagram\.com|cdninstagram\.com)/'
+      and payload->>'image_url' not in (select image_url from event_image_blocklist);
 
   -- 公開済みイベントのうち、下書きから来た共通画像だけを外す（管理画面で手で入れた別の画像はそのまま）
   update events e set image_url = null
