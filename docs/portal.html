@@ -87,6 +87,22 @@ section{scroll-margin-top:72px}
 .chip{font-size:12px;padding:3px 10px;border:1px solid var(--charcoal);border-radius:9999px}
 .badge{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 10px;background:var(--navy);color:#fff;border-radius:9999px}
 .ev-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+/* サムネイル付きカード：画像があれば画像、無ければ（読み込めなくても）GECの色で作った表紙を出す */
+.ev.thumb{flex-direction:column;gap:0;padding:0;overflow:hidden}
+.ev.thumb .ev-body{padding:14px 16px 16px}
+.ev-cover{position:relative;aspect-ratio:1.91/1;overflow:hidden;color:#fff;background:var(--navy)}
+.ev-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ev-cover .pill{position:absolute;left:12px;top:12px;background:var(--navy);color:#fff;border-radius:9999px;padding:4px 12px;font-size:13px;font-weight:700;letter-spacing:.04em}
+.ev-cover.noimg img,.ev-cover.noimg .pill{display:none}
+.gen{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:16px 18px;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(101,157,216,.45),transparent 60%),linear-gradient(160deg,var(--navy),var(--night))}
+.gen.k1{background:radial-gradient(110% 90% at 0% 100%,rgba(101,157,216,.5),transparent 60%),linear-gradient(200deg,var(--navy),var(--night))}
+.gen.k2{background:radial-gradient(90% 80% at 50% 120%,rgba(101,157,216,.55),transparent 65%),linear-gradient(180deg,var(--night),var(--navy))}
+.gen.k3{background:radial-gradient(100% 100% at 100% 100%,rgba(236,236,236,.18),transparent 60%),linear-gradient(135deg,#003a68,var(--night))}
+.gen-kind{font-size:12px;font-weight:700;letter-spacing:.22em;color:var(--sky)}
+.gen-date{font-size:44px;font-weight:500;line-height:1;letter-spacing:.02em}
+.gen-date small{font-size:14px;font-weight:700;letter-spacing:.16em;margin-left:10px;color:var(--night-muted)}
+.gen-foot{font-size:10px;letter-spacing:.2em;color:var(--night-muted)}
 .empty{padding:24px 16px;background:var(--raised);border-radius:4px;font-size:15px;line-height:1.7;color:var(--muted)}
 .sub-title{font-size:17px;font-weight:700;margin:32px 0 12px}
 .toggle-past{margin-top:16px}
@@ -383,16 +399,30 @@ const hm=d=>d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
 const ICON_CLOCK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
 const ICON_PIN='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>';
 
+// タイトルから種類を推し量って、表紙の見出しにする
+const KINDS=[[/交流|懇親|ネットワーキング|飲み会|忘年会|新年会/,'NETWORKING'],[/ピッチ|pitch/i,'PITCH'],[/ワークショップ|ハンズオン|\bWS\b/i,'WORKSHOP'],
+  [/勉強会|セミナー|講演|講座|トーク|対談/,'SEMINAR'],[/合宿|ツアー|視察/,'FIELD TRIP'],[/もくもく/,'WORK SESSION'],[/説明会|オリエン/,'INFO SESSION']];
+function kindOf(title){const k=KINDS.findIndex(([re])=>re.test(title||''));return k<0?{label:'EVENT',n:0}:{label:KINDS[k][1],n:k%4}}
+function cover(e,s){
+  const kind=kindOf(e.title), img=/^https:\/\//i.test(e.image_url||'')?e.image_url:'';
+  const date=`${s.getMonth()+1}.${String(s.getDate()).padStart(2,'0')}`;
+  return `<div class="ev-cover${img?'':' noimg'}" aria-hidden="true">
+    <div class="gen k${kind.n}"><span class="gen-kind">${kind.label}</span><div><div class="gen-date">${date}<small>${WEEK[s.getDay()]}</small></div><div class="gen-foot">GLOBIS ENTREPRENEURS CLUB</div></div></div>
+    ${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg')"><span class="pill">${s.getMonth()+1}/${s.getDate()} ${WEEK[s.getDay()]}</span>`:''}
+  </div>`;
+}
 function card(e,{isPast=false,reco=false}={}){
   const s=new Date(e.starts_at), en=e.ends_at?new Date(e.ends_at):null;
   const apply=safeUrl(e.apply_url), info=safeUrl(e.info_url);
   const time=hm(s)+(en?'〜'+hm(en):'〜');
-  return `<article class="ev${isPast?' past':''}">
-    <div class="ev-date" aria-label="${esc(s.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}))}"><b>${s.getMonth()+1}/${s.getDate()}</b><span>${WEEK[s.getDay()]}</span></div>
+  const longDate=s.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
+  // 開催前のイベントは表紙付き、終わったものは小さく
+  return `<article class="ev${isPast?' past':' thumb'}">
+    ${isPast?`<div class="ev-date" aria-label="${esc(s.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}))}"><b>${s.getMonth()+1}/${s.getDate()}</b><span>${WEEK[s.getDay()]}</span></div>`:cover(e,s)}
     <div class="ev-body">
       ${reco?'<span class="badge">あなたへのおすすめ</span>':''}
       <strong>${esc(e.title)}</strong>
-      <span class="ev-meta">${ICON_CLOCK}${esc(time)}</span>
+      <span class="ev-meta">${ICON_CLOCK}${esc((isPast?'':longDate+' ')+time)}</span>
       ${e.location?`<span class="ev-meta">${ICON_PIN}${esc(e.location)}</span>`:''}
       ${(e.tags||[]).length?`<div class="chips">${e.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`:''}
       ${e.description&&!isPast?`<p class="ev-desc">${esc(e.description)}</p>`:''}
@@ -465,7 +495,10 @@ if(typeof CHARACTERS!=='undefined'){
   }
 
   // イベント
-  const {data,error}=await sb.from('events').select('id,title,starts_at,ends_at,location,description,apply_url,info_url,tags').order('starts_at',{ascending:true});
+  const EV_COLS='id,title,starts_at,ends_at,location,description,apply_url,info_url,tags';
+  let {data,error}=await sb.from('events').select(EV_COLS+',image_url').order('starts_at',{ascending:true});
+  // 画像の列がまだ無いデータベースでも、イベント自体は出す
+  if(error) ({data,error}=await sb.from('events').select(EV_COLS).order('starts_at',{ascending:true}));
   if(error){up.innerHTML='<div class="empty">イベントを読み込めませんでした。</div>'}
   else{
     const now=Date.now(), end=e=>new Date(e.ends_at||e.starts_at).getTime();

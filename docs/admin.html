@@ -65,6 +65,7 @@
       <input id="ev-tags" placeholder="タグ（カンマ区切り）" list="tag-hints" class="bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
       <input id="ev-apply" placeholder="申し込みURL（Peatix等）" class="bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
       <input id="ev-info" placeholder="詳細URL（Facebook・Canva等）" class="bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
+      <input id="ev-image" type="url" placeholder="サムネイル画像のURL（任意・https）。空なら自動の表紙を出します" class="md:col-span-2 bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
       <textarea id="ev-desc" rows="3" placeholder="説明" class="md:col-span-2 bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5"></textarea>
       <label class="flex items-center gap-2"><input id="ev-pub" type="checkbox" checked> 公開する</label>
       <div class="flex gap-2 md:justify-end">
@@ -323,6 +324,7 @@ function renderPendingGroups() {
          <button type="button" onclick="skipGroup('${id}', false)" class="text-xs border border-[#2a2d38] rounded px-2 py-1">見送る</button>`;
     return `<div class="border-t border-[#2a2d38] py-2 flex gap-2">
       <input type="checkbox" class="mt-1 w-4 h-4 shrink-0" aria-label="${esc(r.title)} を選ぶ" ${checked ? 'checked' : ''} ${g.approved ? 'disabled' : ''} onchange="impToggle('${id}', this.checked)">
+      ${/^https:\/\//i.test(r.image_url || '') ? `<img src="${esc(r.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="w-24 h-[50px] object-cover rounded shrink-0">` : ''}
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2"><span class="whitespace-nowrap ${r.starts_at ? 'text-gray-400' : 'text-orange-300'}">${esc(impWhen(r))}</span><span class="font-bold">${esc(r.title)}</span>${impBadges(r)}</div>
         ${impMeta(r)}${sameAsPublished}${dupList}${impExcerpt(r)}
@@ -397,6 +399,7 @@ function editEvent(id) {
   $('ev-id').value = e.id; $('ev-title').value = e.title; $('ev-start').value = toLocalInput(e.starts_at); $('ev-end').value = toLocalInput(e.ends_at);
   $('ev-loc').value = e.location || ''; $('ev-tags').value = (e.tags || []).join(', '); $('ev-apply').value = e.apply_url || '';
   $('ev-info').value = e.info_url || ''; $('ev-desc').value = e.description || ''; $('ev-pub').checked = e.is_published;
+  $('ev-image').value = e.image_url || '';
   $('ev-form').scrollIntoView({ behavior: 'smooth' });
 }
 // 貼り付けた告知文を parse-event 関数で読み取り、フォームに入れる（保存はしない）
@@ -431,6 +434,7 @@ function fillEventForm(e) {
   $('ev-apply').value = /^https?:\/\//i.test(e.apply_url || '') ? e.apply_url : '';
   $('ev-info').value = /^https?:\/\//i.test(e.info_url || '') ? e.info_url : '';
   $('ev-desc').value = e.description || '';
+  $('ev-image').value = /^https:\/\//i.test(e.image_url || '') ? e.image_url : '';
 }
 
 async function saveEvent(ev) {
@@ -441,7 +445,8 @@ async function saveEvent(ev) {
     p_starts_at: new Date($('ev-start').value).toISOString(), p_ends_at: $('ev-end').value ? new Date($('ev-end').value).toISOString() : null,
     p_location: $('ev-loc').value.trim(), p_description: $('ev-desc').value.trim(),
     p_apply_url: $('ev-apply').value.trim(), p_info_url: $('ev-info').value.trim(),
-    p_tags: $('ev-tags').value.split(/[,、]/).map(s => s.trim()).filter(Boolean), p_is_published: $('ev-pub').checked
+    p_tags: $('ev-tags').value.split(/[,、]/).map(s => s.trim()).filter(Boolean), p_is_published: $('ev-pub').checked,
+    p_image_url: $('ev-image').value.trim()
   });
   if (error) { alert('保存に失敗しました: ' + error.message); return; }
   resetEventForm(); loadEvents();

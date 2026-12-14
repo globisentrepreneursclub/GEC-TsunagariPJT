@@ -26,6 +26,9 @@ create table if not exists public.event_imports (
   last_seen_at timestamptz not null default now(),
   changed_at timestamptz                  -- 承認・見送りの後に、元の投稿の内容が変わった時刻
 );
+-- サムネイル：申込ページの OGP 画像（import-events が取る）。og_checked_at は取りに行った時刻（取れなくても入れて、毎回は行かない）。
+alter table public.event_imports add column if not exists image_url text;
+alter table public.event_imports add column if not exists og_checked_at timestamptz;
 alter table public.event_imports enable row level security;
 revoke all on public.event_imports from anon, authenticated;
 
@@ -41,11 +44,13 @@ begin
     select payload into old_payload from event_imports where source_post_id = r->>'source_post_id';
     if not found then
       insert into event_imports (source_post_id, payload, title, starts_at, ends_at, location, description,
-        apply_url, info_url, fee, application_deadline, is_external, post_type, author_name, post_url, posted_at, status)
+        apply_url, info_url, fee, application_deadline, is_external, post_type, author_name, post_url, posted_at, status,
+        image_url, og_checked_at)
       values (r->>'source_post_id', r->'payload', r->>'title', (r->>'starts_at')::timestamptz, (r->>'ends_at')::timestamptz,
         r->>'location', r->>'description', r->>'apply_url', r->>'info_url', r->>'fee', r->>'application_deadline',
         coalesce((r->>'is_external')::boolean, false), r->>'post_type', r->>'author_name', r->>'post_url', (r->>'posted_at')::timestamptz,
-        case when r->>'initial_status' = 'skipped' then 'skipped' else 'pending' end);
+        case when r->>'initial_status' = 'skipped' then 'skipped' else 'pending' end,
+        r->>'image_url', case when r ? 'og_checked' then now() end);
       n_new := n_new + 1;
     -- 元の投稿が変わったとき、またはまだ誰も触っていない下書きのとき（読み取り方を直したら次の送信で反映される）は、項目を書き直す。
     elsif old_payload is distinct from r->'payload'
@@ -57,11 +62,16 @@ begin
         is_external = coalesce((r->>'is_external')::boolean, false), post_type = r->>'post_type',
         author_name = r->>'author_name', post_url = r->>'post_url', posted_at = (r->>'posted_at')::timestamptz,
         last_seen_at = now(),
-        changed_at = case when status <> 'pending' then now() else changed_at end
+        changed_at = case when status <> 'pending' then now() else changed_at end,
+        image_url = case when r ? 'og_checked' then r->>'image_url' else image_url end,
+        og_checked_at = case when r ? 'og_checked' then now() else og_checked_at end
       where source_post_id = r->>'source_post_id';
       if old_payload is distinct from r->'payload' then n_upd := n_upd + 1; else n_same := n_same + 1; end if;
     else
-      update event_imports set last_seen_at = now() where source_post_id = r->>'source_post_id';
+      update event_imports set last_seen_at = now(),
+        image_url = case when r ? 'og_checked' then r->>'image_url' else image_url end,
+        og_checked_at = case when r ? 'og_checked' then now() else og_checked_at end
+      where source_post_id = r->>'source_post_id';
       n_same := n_same + 1;
     end if;
   end loop;
@@ -115,11 +125,12 @@ begin
         case when r.fee is not null then '参加費：' || r.fee end,
         case when r.application_deadline is not null then '申込締切：' || r.application_deadline end), '');
     end if;
-    insert into events (title, starts_at, ends_at, location, description, apply_url, info_url, tags, is_published)
+    insert into events (title, starts_at, ends_at, location, description, apply_url, info_url, tags, is_published, image_url)
     values (r.title, r.starts_at, r.ends_at, r.location, descr,
       case when r.apply_url ~* '^https?://' then r.apply_url end,
       case when r.info_url ~* '^https?://' then r.info_url end,
-      '{}', true)
+      '{}', true,
+      case when r.image_url ~* '^https://' then r.image_url end)
     returning id into v;
     update event_imports set status = 'approved', event_id = v, changed_at = null where source_post_id = r.source_post_id;
     update event_imports set status = 'skipped', event_id = v, changed_at = null

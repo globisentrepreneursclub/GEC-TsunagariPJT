@@ -139,6 +139,122 @@ function toRow(item: Obj): Obj | "report" | null {
   };
 }
 
+// ===== サムネイル：申込ページ（Peatix など）の OGP 画像を取る =====
+// Facebook（ログインが要る）と Google フォーム（どれも同じロゴ）は取らない。ポータル側で自動のサムネイルを出す。
+const OG_SKIP_HOSTS = /(^|\.)(facebook\.com|fb\.me|fb\.com|instagram\.com|docs\.google\.com|forms\.gle|forms\.office\.com)$/i;
+const OG_MAX_PER_RUN = 25;
+const OG_MAX_BYTES = 400_000;
+
+// 社内ネットワークなどに向いたURLは開かない（IPアドレス直書き・localhost 等を断る）
+function publicHttpUrl(raw: string): URL | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const h = u.hostname.toLowerCase();
+    if (!h.includes(".") || h === "localhost" || /\.(local|internal|localhost)$/.test(h)) return null;
+    if (/^[\d.]+$/.test(h) || h.includes(":") || h.startsWith("[")) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+function ogCandidate(row: Obj): string | null {
+  for (const key of ["apply_url", "info_url"]) {
+    const u = typeof row[key] === "string" ? publicHttpUrl(row[key] as string) : null;
+    if (u && !OG_SKIP_HOSTS.test(u.hostname)) return u.href;
+  }
+  return null;
+}
+
+const decodeEntities = (s: string) =>
+  s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+
+function findMetaImage(html: string): string | null {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const key = /(?:property|name)\s*=\s*["']?(og:image(?::secure_url)?|twitter:image(?::src)?)["'\s>]/i.exec(tag);
+    if (!key) continue;
+    const content = /content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
+    const v = content && (content[1] ?? content[2] ?? content[3]);
+    if (v) return decodeEntities(v.trim());
+  }
+  return null;
+}
+
+async function fetchOgImage(pageUrl: string): Promise<string | null> {
+  let url = publicHttpUrl(pageUrl);
+  // リダイレクトは自分でたどり、行き先も毎回確かめる
+  for (let hop = 0; url && hop < 4; hop++) {
+    const res = await fetch(url.href, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; GECPortalBot/1.0)", Accept: "text/html" },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      await res.body?.cancel();
+      url = loc ? publicHttpUrl(new URL(loc, url).href) : null;
+      continue;
+    }
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html") || !res.body) {
+      await res.body?.cancel();
+      return null;
+    }
+    // 先頭だけ読む（OGP は <head> にある）
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (size < OG_MAX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+      if (new TextDecoder().decode(value).includes("</head>")) break;
+    }
+    await reader.cancel();
+    const html = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+    const found = findMetaImage(html);
+    if (!found) return null;
+    try {
+      const img = new URL(found, url);
+      // http の画像は https のポータルで警告になるので、https だけ使う
+      return img.protocol === "https:" && img.href.length <= 1000 ? img.href : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+// まだ取りに行っていない下書き（または申込URLが変わったもの）だけ、少しずつ並べて取りに行く
+async function attachOgImages(sb: ReturnType<typeof createClient>, rows: Obj[]): Promise<number> {
+  const ids = rows.map((r) => r.source_post_id as string);
+  const known = new Map<string, { og_checked_at: string | null; apply_url: string | null; info_url: string | null }>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await sb.from("event_imports").select("source_post_id, og_checked_at, apply_url, info_url")
+      .in("source_post_id", ids.slice(i, i + 200));
+    for (const k of data ?? []) known.set(k.source_post_id, k);
+  }
+  const todo = rows.filter((r) => {
+    const k = known.get(r.source_post_id as string);
+    return !k || !k.og_checked_at || k.apply_url !== r.apply_url || k.info_url !== r.info_url;
+  }).slice(0, OG_MAX_PER_RUN);
+  let found = 0;
+  for (let i = 0; i < todo.length; i += 5) {
+    await Promise.all(todo.slice(i, i + 5).map(async (r) => {
+      const page = ogCandidate(r);
+      let img: string | null = null;
+      if (page) {
+        try { img = await fetchOgImage(page); } catch { img = null; }
+      }
+      r.og_checked = true;
+      r.image_url = img;
+      if (img) found++;
+    }));
+  }
+  return found;
+}
+
 // 長さで中身が漏れないよう、両方を SHA-256 にしてから比べる。
 async function sameToken(a: string, b: string): Promise<boolean> {
   const enc = new TextEncoder();
@@ -185,10 +301,16 @@ Deno.serve(async (req) => {
   }
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  let images = 0;
+  try {
+    images = await attachOgImages(sb, rows);
+  } catch (e) {
+    console.error("og images", e); // 画像が取れなくても取り込みは続ける
+  }
   const { data, error } = await sb.rpc("import_upsert_events", { p_rows: rows });
   if (error) {
     console.error(error);
     return json({ error: "保存に失敗しました。" }, 500);
   }
-  return json({ received: items.length, skipped_reports: reports, invalid, ...data });
+  return json({ received: items.length, skipped_reports: reports, invalid, images_found: images, ...data });
 });
