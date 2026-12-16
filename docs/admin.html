@@ -86,6 +86,16 @@
     <div id="acc-list" class="text-sm"></div>
   </section>
 
+  <section class="mb-8 border border-[#2a2d38] rounded-xl p-4">
+    <h2 class="font-bold mb-1">🔑 管理者</h2>
+    <p class="text-xs text-gray-400 mb-2">ここに登録した Google アカウントは、この管理画面のすべての操作（全員のメールアドレスや診断の回答の閲覧、削除、管理者の追加）ができます。</p>
+    <form class="flex flex-wrap gap-2 mb-2 text-sm" onsubmit="addAdmin(event)">
+      <input id="admin-email" type="email" required placeholder="追加する人のGmailアドレス" aria-label="追加する人のGmailアドレス" class="flex-1 min-w-[14rem] bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
+      <button class="bg-yellow-500 text-black font-bold rounded px-4 py-1.5">管理者に追加</button>
+    </form>
+    <div id="admin-list" class="text-sm"></div>
+  </section>
+
   <div class="flex flex-wrap items-center gap-3 mb-4">
     <h1 class="text-xl font-bold">🗂 Founder Quest 診断データ一覧</h1>
     <span id="count" class="text-sm text-gray-400"></span>
@@ -149,6 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('gate').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   loadAccounts();
+  loadAdmins();
   loadData();
   loadEvents();
   loadImports();
@@ -522,6 +533,33 @@ async function linkDiagnosis(id, sel) {
   if (error) { alert('紐づけに失敗しました: ' + error.message); sel.value = row.user_id || ''; return; }
   row.user_id = acc ? acc.user_id : null;
   loadAccounts();
+}
+
+// ===== 管理者 =====
+let allAdmins = [];
+async function loadAdmins() {
+  const { data, error } = await sbClient.rpc('admin_list_admins');
+  if (error) { $('admin-list').textContent = '⚠️ ' + error.message; return; }
+  allAdmins = data || [];
+  $('admin-list').innerHTML = allAdmins.map((a, i) => `<div class="flex flex-wrap items-center gap-2 border-t border-[#2a2d38] py-1.5">
+    <span>${esc(a.email)}</span>${a.is_me ? '<span class="text-xs text-gray-500">（あなた）</span>'
+      : `<button type="button" onclick="removeAdmin(${i})" class="ml-auto text-xs text-red-400 border border-red-400/40 rounded px-2 py-1">管理者から外す</button>`}</div>`).join('');
+}
+async function addAdmin(ev) {
+  ev.preventDefault();
+  const email = $('admin-email').value.trim();
+  if (!confirm(`${email} を管理者にします。全員の情報の閲覧と削除ができるようになります。`)) return;
+  const { error } = await sbClient.rpc('admin_add_admin', { p_email: email });
+  if (error) { alert('追加に失敗しました: ' + error.message); return; }
+  $('admin-email').value = '';
+  loadAdmins();
+}
+async function removeAdmin(i) {
+  const a = allAdmins[i];
+  if (!a || !confirm(`${a.email} を管理者から外します。`)) return;
+  const { error } = await sbClient.rpc('admin_remove_admin', { p_email: a.email });
+  if (error) { alert('削除に失敗しました: ' + error.message); return; }
+  loadAdmins();
 }
 
 async function loadData() {

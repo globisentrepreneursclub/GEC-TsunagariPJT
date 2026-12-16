@@ -87,3 +87,42 @@ grant execute on function public.admin_set_member(uuid, boolean) to authenticate
 grant execute on function public.admin_link_diagnosis(uuid, uuid) to authenticated;
 grant execute on function public.get_my_event_mail() to authenticated;
 grant execute on function public.set_my_event_mail(boolean) to authenticated;
+
+-- 管理画面：管理者の一覧・追加・削除。操作できるのは管理者だけ。自分自身は外せない（管理者が0人にならないように）。
+create or replace function public.admin_list_admins()
+returns table(email text, is_me boolean) language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  return query select a.email::text, lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', '')) from admin_users a order by 1;
+end $$;
+
+create or replace function public.admin_add_admin(p_email text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v text := lower(trim(p_email));
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  if v is null or v !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then raise exception 'bad email'; end if;
+  insert into admin_users (email) select v where not exists (select 1 from admin_users where lower(email) = v);
+end $$;
+
+create or replace function public.admin_remove_admin(p_email text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  if lower(p_email) = lower(coalesce(auth.jwt() ->> 'email', '')) then raise exception 'cannot remove yourself'; end if;
+  delete from admin_users where lower(email) = lower(p_email);
+end $$;
+
+revoke all on function public.admin_list_admins() from public, anon;
+revoke all on function public.admin_add_admin(text) from public, anon;
+revoke all on function public.admin_remove_admin(text) from public, anon;
+grant execute on function public.admin_list_admins() to authenticated;
+grant execute on function public.admin_add_admin(text) to authenticated;
+grant execute on function public.admin_remove_admin(text) to authenticated;
+
+-- public_profiles は読むためだけの窓口。書き込みを許すと、診断の表の行レベルの決まりを飛び越えて追加・削除できてしまう。
+revoke insert, update, delete, truncate on public.public_profiles from public, anon, authenticated;
+
+-- 診断の追加は「ログインなし」か「自分の名前」でだけ。他人のアカウントになりすました行を作れないようにする。
+alter policy "allow anonymous insert" on public.diagnosis_results with check (user_id is null);
+alter policy "authenticated can insert" on public.diagnosis_results with check (user_id is null or user_id = auth.uid());
