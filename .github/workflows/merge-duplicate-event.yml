@@ -1,0 +1,39 @@
+name: Merge Duplicate Event
+
+# 二重に公開されたイベントの片方を非公開にする（手動実行）。消さないので、後で戻せる。
+# 非公開にする方の申込フォームが、残す方と違うときは、残す方の説明に「別の申込フォーム」として書き足す。
+
+on:
+  workflow_dispatch:
+    inputs:
+      hide_id:
+        description: 非公開にするイベントの id
+        required: true
+      keep_id:
+        description: 残すイベントの id
+        required: true
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: rxfywgedrrtukdhdguxu
+      HIDE_ID: ${{ inputs.hide_id }}
+      KEEP_ID: ${{ inputs.keep_id }}
+    steps:
+      - name: Hide the duplicate
+        run: |
+          uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          [[ "$HIDE_ID" =~ $uuid && "$KEEP_ID" =~ $uuid && "$HIDE_ID" != "$KEEP_ID" ]] || { echo "id の形が正しくありません"; exit 1; }
+          q="with h as (select * from public.events where id = '$HIDE_ID' and is_published),
+          k as (update public.events e set description = concat_ws(E'\n', nullif(e.description, ''), '別の申込フォーム：' || h.apply_url)
+                from h where e.id = '$KEEP_ID' and h.apply_url is not null
+                  and h.apply_url is distinct from e.apply_url
+                  and position(h.apply_url in coalesce(e.description, '')) = 0
+                returning e.id),
+          u as (update public.events set is_published = false where id in (select id from h) returning id)
+          select (select count(*) from u) as hidden, (select count(*) from k) as form_added"
+          jq -n --arg q "$q" '{query: $q}' | curl -sS --fail-with-body \
+            -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -c '.[]'
