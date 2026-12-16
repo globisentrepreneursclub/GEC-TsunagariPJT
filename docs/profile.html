@@ -126,6 +126,13 @@
           <strong>あなたのプロフィールです</strong>
           <span id="owner-note">フェーズや取り組みを更新すると、近い仲間とおすすめのイベントが変わります。</span>
           <a class="btn btn-primary" href="index.html?openRoom=1">マイルームで現状を更新する</a>
+          <form id="my-settings" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;text-align:left">
+            <label for="my-fb" style="font-size:13px;font-weight:700">FacebookプロフィールのURL</label>
+            <input id="my-fb" type="text" inputmode="url" maxlength="200" placeholder="https://www.facebook.com/your.profile" style="padding:10px;border:1px solid #999;border-radius:4px;font-size:16px;color:#120202;background:#fff">
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="my-mail" type="checkbox"> 関心に合うイベントのおすすめメールを受け取る</label>
+            <button type="submit" class="btn btn-outline">保存する</button>
+            <span id="my-msg" role="status" style="font-size:13px"></span>
+          </form>
         </div>
         <div class="actions">
           <a id="fb" class="btn btn-outline hidden" target="_blank" rel="noopener noreferrer">Facebookで連絡する ↗</a>
@@ -185,11 +192,37 @@
 </footer>
 
 <script src="assets/site.js"></script>
+<script src="lib/match.js"></script>
 <script>
 const PARAM_LABELS=[['VISION','ビジョン力'],['ACTION','実行力'],['EMPATHY','共感力'],['ANALYSIS','分析力'],['CREATIVE','創造力'],['RISK','挑戦力'],['TEAM','巻き込み力'],['PERSIST','継続力']];
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id).classList.toggle('hidden',!on);
 const normalizeScore=v=>Math.min(100,Math.round((v/25)*100));
+
+// 本人だけに出る設定（Facebookリンクと、おすすめメール）
+async function setupMySettings(sb){
+  const {data:st,error}=await sb.rpc('get_my_status');
+  const status=Array.isArray(st)?st[0]:st;
+  if(error||!status)return;
+  const mail=await sb.rpc('get_my_event_mail');
+  $('my-fb').value=status.facebook_url||'';
+  $('my-mail').checked=mail.data===true;
+  show('my-settings');
+  $('my-settings').addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const raw=$('my-fb').value.trim(), url=GecMatch.fbUrl(raw);
+    if(raw&&!url){$('my-msg').textContent='facebook.com のURLを入れてください。';return}
+    $('my-msg').textContent='保存中...';
+    // 他の項目を消さないように、直前の値を取り直して一緒に送る
+    const latest=await sb.rpc('get_my_status');
+    const s=Array.isArray(latest.data)?latest.data[0]:latest.data;
+    if(latest.error||!s){$('my-msg').textContent='保存できませんでした。';return}
+    const a=await sb.rpc('update_my_status',{p_stage:s.stage,p_interests:s.interests,p_skills:s.skills,p_goal:s.goal,p_bio:s.bio,
+      p_facebook_url:url||null,p_globis_campus:s.globis_campus,p_globis_enrollment_year:s.globis_enrollment_year});
+    const b=await sb.rpc('set_my_event_mail',{p_on:$('my-mail').checked});
+    $('my-msg').textContent=a.error||b.error?'保存できませんでした。':'保存しました。';
+  });
+}
 
 function setupShare(name,charName){
   const url=location.href.split('#')[0];
@@ -225,9 +258,10 @@ function setupShare(name,charName){
   $('ava').innerHTML=img?`<img src="${esc(img)}" alt="">`:esc(main?.emoji||name.slice(0,1));
   const globis=[m.globis_enrollment_year!=null?`${m.globis_enrollment_year}期`:'',m.globis_campus||''].filter(Boolean).join(' ');
   $('meta').innerHTML=(STAGE_LABELS[m.stage]?`<span class="badge">${esc(STAGE_LABELS[m.stage])}</span>`:'')+(globis?`<span class="sub">${esc(globis)}</span>`:'')+(!m.user_id?'<span class="sub">匿名診断</span>':'');
-  const fb=m.facebook_url?(/^https?:\/\//i.test(m.facebook_url)?m.facebook_url:`https://${m.facebook_url}`):'';
+  const fb=GecMatch.fbUrl(m.facebook_url);
   if(fb&&!isOwner){$('fb').href=fb;show('fb')}
   show('owner',isOwner);
+  if(isOwner)setupMySettings(sb);
 
   // Lv・最終ログイン（アカウント単位。匿名診断には無い）
   if(m.user_id){

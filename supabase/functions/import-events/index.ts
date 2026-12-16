@@ -70,6 +70,18 @@ function dateFromText(text: string, base: Date): string | null {
 }
 
 // 1件を event_imports の行に整える。post_id が無いもの・開催報告は null（取り込まない）。
+// 投稿の見出しから、募集の決まり文句・日付・飾りを落としてイベント名らしくする（Muse が event_name を送らないとき用）
+function cleanTitle(title: string): string {
+  const t = title
+    .replace(/【[^【】]*(募集|開催|締切|再告知|リマインド|限定|予告)[^【】]*】/g, " ")
+    .replace(/^[^【】]*(募集|開催)[^【】]*】/, " ")
+    .replace(/^\s*[0-9０-９]{1,2}[/／月][0-9０-９]{1,2}日?\s*([（(][月火水木金土日祝・]+[）)])?\s*(開催)?\s*[|｜:：]?/, "")
+    .replace(/(参加者|参加)募集(中)?[！!]*/g, " ")
+    .replace(/^[\s|｜:：・★☆■□◆◇●○▼▶【】\p{Extended_Pictographic}\uFE0F]+|[\s|｜:：・★☆■□◆◇●○▲◀【】\p{Extended_Pictographic}\uFE0F]+$/gu, "")
+    .replace(/\s{2,}/g, " ");
+  return t.length >= 4 ? t : title;
+}
+
 function toRow(item: Obj): Obj | "report" | null {
   const source = isObj(item.source) ? item.source : {};
   const postId = str(source.post_id, 200);
@@ -120,7 +132,7 @@ function toRow(item: Obj): Obj | "report" | null {
   return {
     source_post_id: postId,
     payload,
-    title: str(item.title, 200) ?? "（タイトルなし）",
+    title: str(item.event_name, 100) ?? cleanTitle(str(item.title, 200) ?? "（タイトルなし）"),
     starts_at: startsAt,
     ends_at: endsAt,
     location,

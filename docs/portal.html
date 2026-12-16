@@ -140,6 +140,10 @@ section{scroll-margin-top:72px}
 .mem-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mem{background:var(--raised);border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:8px;color:var(--ink);text-decoration:none;min-width:0}
 .mem:hover{color:var(--ink);background:#eeeeeb}
+.mem-wrap{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mem-wrap .mem{flex:1}
+.mem-fb{font-size:12px;font-weight:700;text-align:center;padding:8px;border:1px solid var(--navy);border-radius:4px;color:var(--navy);text-decoration:none}
+.ev.match{outline:3px solid var(--sky);outline-offset:-3px}
 .mem-top{display:flex;align-items:center;justify-content:space-between}
 .mem-ava{width:44px;height:44px;border-radius:9999px;background:var(--kv);border:1px solid var(--charcoal);display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;overflow:hidden}
 .mem-ava img{width:100%;height:100%;object-fit:cover}
@@ -388,6 +392,7 @@ section{scroll-margin-top:72px}
 </footer>
 
 <script src="data/characters.js"></script>
+<script src="lib/match.js"></script>
 <script>
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:''}
@@ -411,16 +416,20 @@ function cover(e,s){
     ${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg')"><span class="pill">${s.getMonth()+1}/${s.getDate()} ${WEEK[s.getDay()]}</span>`:''}
   </div>`;
 }
-function card(e,{isPast=false,reco=false}={}){
+// ログイン中の本人の現状。相性の良いイベントを目立たせるのに使う
+let myStatus=null, loggedIn=false;
+function card(e,{isPast=false}={}){
+  const why=isPast?[]:GecMatch.reasons(e,myStatus);
   const s=new Date(e.starts_at), en=e.ends_at?new Date(e.ends_at):null;
   const apply=safeUrl(e.apply_url), info=safeUrl(e.info_url);
   const time=hm(s)+(en?'〜'+hm(en):'〜');
   const longDate=s.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
   // 開催前のイベントは表紙付き、終わったものは小さく
-  return `<article class="ev${isPast?' past':' thumb'}">
+  return `<article class="ev${isPast?' past':' thumb'}${why.length?' match':''}">
     ${isPast?`<div class="ev-date" aria-label="${esc(s.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}))}"><b>${s.getMonth()+1}/${s.getDate()}</b><span>${WEEK[s.getDay()]}</span></div>`:cover(e,s)}
     <div class="ev-body">
-      ${reco?'<span class="badge">あなたへのおすすめ</span>':''}
+      ${e.members_only?'<span class="badge">会員限定</span>':''}
+      ${why.length?`<span class="badge">あなたにおすすめ：${esc(why.slice(0,2).join('・'))}</span>`:''}
       <strong>${esc(e.title)}</strong>
       <span class="ev-meta">${ICON_CLOCK}${esc((isPast?'':longDate+' ')+time)}</span>
       ${e.location?`<span class="ev-meta">${ICON_PIN}${esc(e.location)}</span>`:''}
@@ -436,12 +445,9 @@ function card(e,{isPast=false,reco=false}={}){
 const INTEREST_LABELS={education:'教育',local:'地域',tech:'テクノロジー',health:'医療・福祉',env:'環境',community:'コミュニティ',ent:'エンタメ',food:'食',work:'働き方',saas:'SaaS・ソフトウェア',d2c:'D2C・EC',fintech:'フィンテック',global:'海外展開',funding:'資金調達・投資',deeptech:'ディープテック',social:'ソーシャルビジネス',manufacturing:'ものづくり'};
 const STAGE_LABELS={interested:'起業に興味',preparing:'起業準備',side:'副業・個人活動',founded:'起業済み',corporate:'新規事業'};
 
-// イベントのタグが、自分の関心テーマ・フェーズと一致するものを、一致数の多い順に返す
+// 自分の関心テーマ・フェーズに合うイベントを、一致数の多い順に返す
 function recommend(events,status){
-  const mine=new Map();
-  (status.interests||[]).forEach(k=>INTEREST_LABELS[k]&&mine.set(INTEREST_LABELS[k],1));
-  if(STAGE_LABELS[status.stage])mine.set(STAGE_LABELS[status.stage],1);
-  return events.map(e=>({e,hits:(e.tags||[]).filter(t=>mine.has(t))})).filter(x=>x.hits.length)
+  return events.map(e=>({e,hits:GecMatch.reasons(e,status)})).filter(x=>x.hits.length)
     .sort((a,b)=>b.hits.length-a.hits.length||new Date(a.e.starts_at)-new Date(b.e.starts_at));
 }
 
@@ -451,14 +457,15 @@ function memberCard(m,level){
   const ava=img?`<img src="${esc(img)}" alt="">`:esc(c.emoji||(m.nickname||'?').slice(0,1));
   const globis=m.globis_enrollment_year?`${m.globis_enrollment_year}期${m.globis_campus?' '+m.globis_campus:''}`:(m.globis_campus||'');
   const themes=(m.interests||[]).map(k=>INTEREST_LABELS[k]).filter(Boolean).slice(0,2).join('・');
-  return `<a class="mem" href="profile.html?id=${encodeURIComponent(m.id)}">
-    <div class="mem-top"><span class="mem-ava">${ava}</span><span class="mem-lv">Lv ${level||1}</span></div>
+  const fb=loggedIn?GecMatch.fbUrl(m.facebook_url):'';
+  return `<div class="mem-wrap"><a class="mem" href="profile.html?id=${encodeURIComponent(m.id)}">
+    <div class="mem-top"><span class="mem-ava">${ava}</span><span class="mem-lv">${m.user_id?'Lv '+(level||1):'匿名診断'}</span></div>
     <strong>${esc(m.nickname)||'???'}</strong>
     ${STAGE_LABELS[m.stage]?`<span class="badge">${esc(STAGE_LABELS[m.stage])}</span>`:''}
     ${c.name?`<small>${esc(c.name)}</small>`:''}
     ${globis?`<small>${esc(globis)}</small>`:''}
     ${themes?`<small>${esc(themes)}</small>`:''}
-  </a>`;
+  </a>${fb?`<a class="mem-fb" href="${esc(fb)}" target="_blank" rel="noopener noreferrer">Facebook ↗</a>`:''}</div>`;
 }
 
 // メニュー
@@ -488,15 +495,21 @@ if(typeof CHARACTERS!=='undefined'){
   // ログイン状態
   let session=null;
   try{({data:{session}}=await sb.auth.getSession())}catch(_){}
+  loggedIn=!!session;
   if(session){
     $('head-login').classList.add('hidden');$('head-avatar').classList.remove('hidden');
     $('nav-sp-cta').textContent='マイルーム';
     $('welcome-out').classList.add('hidden');$('welcome-in').classList.remove('hidden');
   }
 
+  // おすすめの判定に使う本人の現状（イベントを描く前に取る）
+  if(session){
+    try{const {data:st}=await sb.rpc('get_my_status');myStatus=(Array.isArray(st)?st[0]:st)||null}catch(_){}
+  }
+
   // イベント
   const EV_COLS='id,title,starts_at,ends_at,location,description,apply_url,info_url,tags';
-  let {data,error}=await sb.from('events').select(EV_COLS+',image_url').order('starts_at',{ascending:true});
+  let {data,error}=await sb.from('events').select(EV_COLS+',image_url,members_only').order('starts_at',{ascending:true});
   // 画像の列がまだ無いデータベースでも、イベント自体は出す
   if(error) ({data,error}=await sb.from('events').select(EV_COLS).order('starts_at',{ascending:true}));
   if(error){up.innerHTML='<div class="empty">イベントを読み込めませんでした。</div>'}
@@ -508,26 +521,22 @@ if(typeof CHARACTERS!=='undefined'){
     up.innerHTML=coming.length?coming.map(e=>card(e)).join(''):'<div class="empty">現在予定されているイベントはありません。決まり次第ここに掲載します。</div>';
     if(past.length){$('past-wrap').classList.remove('hidden');$('past').innerHTML=past.slice(0,12).map(e=>card(e,{isPast:true})).join('')}
     if(session){
-      try{
-        const {data:st}=await sb.rpc('get_my_status');
-        const status=Array.isArray(st)?st[0]:st;
-        const recs=status?recommend(coming,status):[];
-        if(recs.length){$('reco-wrap').classList.remove('hidden');$('reco').innerHTML=recs.slice(0,3).map(x=>card(x.e,{reco:true})).join('')}
-      }catch(_){}
+      const recs=myStatus?recommend(coming,myStatus):[];
+      if(recs.length){$('reco-wrap').classList.remove('hidden');$('reco').innerHTML=recs.slice(0,3).map(x=>card(x.e)).join('')}
     }
   }
 
-  // メンバー（アカウントのある最新プロフィールのみ）
+  // メンバー（全員。アカウントがある人は最新の1件、ログインなしの診断はそのまま）
   try{
     const {data:rows,error:mErr}=await sb.from('public_profiles').select('*').order('created_at',{ascending:false}).limit(300);
     if(mErr)throw mErr;
     const seen=new Set();
-    const members=(rows||[]).filter(m=>m.user_id&&!seen.has(m.user_id)&&seen.add(m.user_id));
+    const members=(rows||[]).filter(m=>!m.user_id||(!seen.has(m.user_id)&&seen.add(m.user_id)));
     $('stat-members').innerHTML=`${members.length}<small>名</small>`;
-    const shown=members.slice(0,8);
+    const shown=members;
     let lv={};
     if(shown.length){
-      try{const {data:l}=await sb.rpc('get_public_levels',{p_user_ids:shown.map(m=>m.user_id)});lv=Object.fromEntries((l||[]).map(r=>[r.user_id,r.level]))}catch(_){}
+      try{const {data:l}=await sb.rpc('get_public_levels',{p_user_ids:shown.map(m=>m.user_id).filter(Boolean)});lv=Object.fromEntries((l||[]).map(r=>[r.user_id,r.level]))}catch(_){}
     }
     if(session){
       const me=members.find(m=>m.user_id===session.user.id);

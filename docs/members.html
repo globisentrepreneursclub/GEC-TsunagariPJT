@@ -34,6 +34,9 @@
 .mem:hover{color:var(--ink);background:#eeeeeb}
 .mem-ava{width:52px;height:52px;flex-shrink:0;border-radius:9999px;background:var(--kv);border:1px solid var(--charcoal);display:inline-flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;overflow:hidden}
 .mem-ava img{width:100%;height:100%;object-fit:cover}
+.mem-wrap{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mem-wrap .mem{flex:1}
+.mem-fb{font-size:12px;font-weight:700;text-align:center;padding:8px;border:1px solid var(--navy);border-radius:4px;color:var(--navy);text-decoration:none}
 .mem-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .mem-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mem-body strong{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -129,7 +132,7 @@
           <div class="field"><label for="f-campus">校</label><select id="f-campus" class="input"><option value="">すべて</option></select></div>
         </div>
         <div class="field sort-sp"><label for="f-sort-sp">並び順</label><select id="f-sort-sp" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="active">最近ログインした順</option></select></div>
-        <label class="check"><input type="checkbox" id="f-anon">アカウント未登録（匿名診断）も表示</label>
+        <label class="check"><input type="checkbox" id="f-anon" checked>アカウント未登録（匿名診断）も表示</label>
         <button type="button" id="close-filter" class="btn btn-primary sort-sp">この条件で表示</button>
       </div>
     </aside>
@@ -153,6 +156,7 @@
 </footer>
 
 <script src="assets/site.js"></script>
+<script src="lib/match.js"></script>
 <script>
 const PAGE=24;
 const PHASES=[['','すべて'],...Object.entries(STAGE_LABELS)];
@@ -185,6 +189,7 @@ function filtered(){
   return rows;
 }
 
+let loggedIn=false;
 function card(m){
   const c=CHARACTERS[m.main_character]||{};
   const img=safeImg(m.character_image);
@@ -193,7 +198,8 @@ function card(m){
   const themes=(m.interests||[]).map(k=>INTEREST_LABELS[k]).filter(Boolean).slice(0,3).join('・');
   const last=activeBy[m.user_id];
   const recent=last&&(Date.now()-new Date(last))<30*86400000;
-  return `<a class="mem" href="profile.html?id=${encodeURIComponent(m.id)}">
+  const fb=loggedIn?GecMatch.fbUrl(m.facebook_url):'';
+  return `<div class="mem-wrap"><a class="mem" href="profile.html?id=${encodeURIComponent(m.id)}">
     <span class="mem-ava">${ava}</span>
     <div class="mem-body">
       <div class="mem-row"><strong>${esc(m.nickname)||'???'}</strong>${m.user_id?`<span class="mem-lv">Lv ${levelBy[m.user_id]||1}</span>`:'<span class="mem-sub">匿名診断</span>'}</div>
@@ -201,7 +207,7 @@ function card(m){
       ${c.name?`<span class="mem-sub">${esc(c.name)}${c.entrepreneurType?'（'+esc(c.entrepreneurType)+'）':''}</span>`:''}
       ${themes?`<span class="mem-themes">${esc(themes)}</span>`:''}
       ${m.skills||recent?`<div class="mem-row">${m.skills?`<span class="mem-skill">スキル：${esc(m.skills)}</span>`:'<span></span>'}${recent?'<span class="recent">最近アクティブ</span>':''}</div>`:''}
-    </div></a>`;
+    </div></a>${fb?`<a class="mem-fb" href="${esc(fb)}" target="_blank" rel="noopener noreferrer">Facebook ↗</a>`:''}</div>`;
 }
 
 function render(){
@@ -215,6 +221,7 @@ function render(){
   if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined'){$('grid').innerHTML='<div class="empty">設定が読み込めませんでした。</div>';return}
   const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   const session=await applyLoginState(sb);
+  loggedIn=!!session;
   const {data,error}=await sb.from('public_profiles').select('*').order('created_at',{ascending:false}).limit(300);
   if(error){$('grid').innerHTML='<div class="empty">メンバーを読み込めませんでした。</div>';return}
   // 同じアカウントで再診断すると行が増えるので、user_idごとに最新だけ残す。匿名行は名寄せできないので残す。

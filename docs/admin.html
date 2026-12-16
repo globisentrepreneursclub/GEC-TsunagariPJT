@@ -68,6 +68,7 @@
       <input id="ev-image" type="url" placeholder="サムネイル画像のURL（任意・https）。空なら自動の表紙を出します" class="md:col-span-2 bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5">
       <textarea id="ev-desc" rows="3" placeholder="説明" class="md:col-span-2 bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5"></textarea>
       <label class="flex items-center gap-2"><input id="ev-pub" type="checkbox" checked> 公開する</label>
+      <label class="flex items-center gap-2 md:col-span-2"><input id="ev-members" type="checkbox"> 会員限定にする（下の「会員とアカウント」で会員にした人だけに見えます）</label>
       <div class="flex gap-2 md:justify-end">
         <button type="button" onclick="resetEventForm()" class="border border-[#2a2d38] rounded px-3 py-1.5">クリア</button>
         <button class="bg-yellow-500 text-black font-bold rounded px-4 py-1.5">保存</button>
@@ -76,6 +77,13 @@
     <datalist id="tag-hints"><option value="教育"><option value="地域"><option value="テクノロジー"><option value="医療・福祉"><option value="環境"><option value="コミュニティ"><option value="エンタメ"><option value="食"><option value="働き方"><option value="SaaS・ソフトウェア"><option value="D2C・EC"><option value="フィンテック"><option value="海外展開"><option value="資金調達・投資"><option value="ディープテック"><option value="ソーシャルビジネス"><option value="ものづくり"><option value="起業に興味"><option value="起業準備"><option value="副業・個人活動"><option value="起業済み"><option value="新規事業"></datalist>
     <p class="text-xs text-gray-500 mt-2">タグは、診断の関心テーマ・フェーズと同じ名前にすると「おすすめ」に反映されます（入力時に候補が出ます）。</p>
     <div id="ev-list" class="mt-4 text-sm"></div>
+  </section>
+
+  <section class="mb-8 border border-[#2a2d38] rounded-xl p-4">
+    <h2 class="font-bold mb-1">👤 会員とアカウント</h2>
+    <p class="text-xs text-gray-400 mb-2">「会員」に印を付けた人だけに、会員限定のイベントが見えます。ログインなしの診断は、下の一覧の「アカウント」欄で紐づけできます。</p>
+    <button type="button" onclick="approveAll()" class="text-xs border border-yellow-400/60 text-yellow-300 rounded px-2 py-1 mb-2">全員を会員にする</button>
+    <div id="acc-list" class="text-sm"></div>
   </section>
 
   <div class="flex flex-wrap items-center gap-3 mb-4">
@@ -93,6 +101,7 @@
         <tr>
           <th>日時</th>
           <th>ニックネーム</th>
+          <th>アカウント</th>
           <th>フェーズ</th>
           <th>関心テーマ</th>
           <th>メインキャラ</th>
@@ -139,6 +148,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (error || !ok) { showGate('このアカウントには管理者権限がありません。', false); return; }
   document.getElementById('gate').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
+  loadAccounts();
   loadData();
   loadEvents();
   loadImports();
@@ -159,7 +169,7 @@ async function loadEvents() {
   allEvents.forEach(e => sameStart.set(e.starts_at, (sameStart.get(e.starts_at) || 0) + 1));
   $('ev-list').innerHTML = allEvents.map(e => `<div class="flex flex-wrap items-center gap-2 border-t border-[#2a2d38] py-2">
     <span class="whitespace-nowrap text-gray-400">${esc(new Date(e.starts_at).toLocaleString('ja-JP'))}</span>
-    <span class="font-bold">${esc(e.title)}</span>${e.is_published ? '' : '<span class="text-xs text-gray-500">（非公開）</span>'}
+    <span class="font-bold">${esc(e.title)}</span>${e.is_published ? '' : '<span class="text-xs text-gray-500">（非公開）</span>'}${e.members_only ? '<span class="text-[10px] border border-yellow-400/60 text-yellow-300 rounded px-1.5">会員限定</span>' : ''}
     ${sameStart.get(e.starts_at) > 1 ? '<span class="text-[10px] border border-orange-400/60 text-orange-300 rounded px-1.5">同じ日時のイベントがほかにもあります（重複かも）</span>' : ''}
     <span class="ml-auto flex gap-2">
       <button onclick="editEvent('${esc(e.id)}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">編集</button>
@@ -409,7 +419,7 @@ function editEvent(id) {
   const e = allEvents.find(x => x.id === id); if (!e) return;
   $('ev-id').value = e.id; $('ev-title').value = e.title; $('ev-start').value = toLocalInput(e.starts_at); $('ev-end').value = toLocalInput(e.ends_at);
   $('ev-loc').value = e.location || ''; $('ev-tags').value = (e.tags || []).join(', '); $('ev-apply').value = e.apply_url || '';
-  $('ev-info').value = e.info_url || ''; $('ev-desc').value = e.description || ''; $('ev-pub').checked = e.is_published;
+  $('ev-info').value = e.info_url || ''; $('ev-desc').value = e.description || ''; $('ev-pub').checked = e.is_published; $('ev-members').checked = !!e.members_only;
   $('ev-image').value = e.image_url || '';
   $('ev-form').scrollIntoView({ behavior: 'smooth' });
 }
@@ -457,7 +467,7 @@ async function saveEvent(ev) {
     p_location: $('ev-loc').value.trim(), p_description: $('ev-desc').value.trim(),
     p_apply_url: $('ev-apply').value.trim(), p_info_url: $('ev-info').value.trim(),
     p_tags: $('ev-tags').value.split(/[,、]/).map(s => s.trim()).filter(Boolean), p_is_published: $('ev-pub').checked,
-    p_image_url: $('ev-image').value.trim()
+    p_image_url: $('ev-image').value.trim(), p_members_only: $('ev-members').checked
   });
   if (error) { alert('保存に失敗しました: ' + error.message); return; }
   resetEventForm(); loadEvents();
@@ -471,6 +481,47 @@ async function deleteEvent(id) {
   const { error } = await sbClient.rpc('admin_delete_event', { p_id: id });
   if (error) { alert('削除に失敗しました: ' + error.message); return; }
   loadEvents();
+}
+
+// ===== 会員とアカウント =====
+let allAccounts = [];
+async function loadAccounts() {
+  const { data, error } = await sbClient.rpc('admin_list_accounts');
+  if (error) { $('acc-list').textContent = '⚠️ ' + error.message; return; }
+  allAccounts = data || [];
+  $('acc-list').innerHTML = allAccounts.map(a => `<label class="flex flex-wrap items-center gap-2 border-t border-[#2a2d38] py-1.5">
+    <input type="checkbox" ${a.is_member ? 'checked' : ''} onchange="setMember('${esc(a.user_id)}', this.checked)"> <span>会員</span>
+    <span class="font-bold">${esc(a.nickname || '（診断なし）')}</span><span class="text-gray-400">${esc(a.email)}</span></label>`).join('')
+    || '<span class="text-gray-500">ログインした人はまだいません。</span>';
+  renderTable();
+}
+async function setMember(userId, on) {
+  const { error } = await sbClient.rpc('admin_set_member', { p_user_id: userId, p_member: on });
+  if (error) alert('更新に失敗しました: ' + error.message);
+  loadAccounts();
+}
+async function approveAll() {
+  const targets = allAccounts.filter(a => !a.is_member);
+  if (!targets.length || !confirm(`${targets.length}人を会員にします。会員限定のイベントが見えるようになります。`)) return;
+  for (const a of targets) {
+    const { error } = await sbClient.rpc('admin_set_member', { p_user_id: a.user_id, p_member: true });
+    if (error) { alert('更新に失敗しました: ' + error.message); break; }
+  }
+  loadAccounts();
+}
+function accountSelect(r) {
+  return `<select onchange="linkDiagnosis('${esc(r.id)}', this)" class="bg-[#0f1117] border border-[#2a2d38] rounded px-1 py-1 text-xs" aria-label="紐づけるアカウント">
+    <option value="">未登録</option>${allAccounts.map(a => `<option value="${esc(a.user_id)}" ${a.user_id === r.user_id ? 'selected' : ''}>${esc(a.email)}</option>`).join('')}</select>`;
+}
+async function linkDiagnosis(id, sel) {
+  const row = allRows.find(r => r.id === id); if (!row) return;
+  const acc = allAccounts.find(a => a.user_id === sel.value);
+  const msg = acc ? `「${row.nickname || '(無名)'}」の診断を ${acc.email} に紐づけます。` : `「${row.nickname || '(無名)'}」の紐づけを外します。`;
+  if (!confirm(msg)) { sel.value = row.user_id || ''; return; }
+  const { error } = await sbClient.rpc('admin_link_diagnosis', { p_id: id, p_user_id: acc ? acc.user_id : null });
+  if (error) { alert('紐づけに失敗しました: ' + error.message); sel.value = row.user_id || ''; return; }
+  row.user_id = acc ? acc.user_id : null;
+  loadAccounts();
 }
 
 async function loadData() {
@@ -507,6 +558,7 @@ function renderTable() {
     return `<tr>
       <td class="whitespace-nowrap">${dt}</td>
       <td>${esc(r.nickname)}</td>
+      <td>${accountSelect(r)}</td>
       <td class="whitespace-nowrap">${STAGE_LABELS[r.stage] || r.stage || ''}</td>
       <td>${esc(interests)}</td>
       <td class="whitespace-nowrap">${esc(r.main_character)}</td>

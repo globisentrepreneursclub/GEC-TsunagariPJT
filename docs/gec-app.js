@@ -277,6 +277,13 @@ function createParticles() {
   }
 }
 
+// 回答の途中でポータルへ移ると回答が消えるので、移る前に確かめる
+document.addEventListener('click', e => {
+  if (!e.target.closest('a[href="portal.html"]')) return;
+  const survey = document.getElementById('screen-survey');
+  if (survey && survey.classList.contains('active') && !confirm('ポータルに戻ると、ここまでの回答は消えます。戻りますか？')) e.preventDefault();
+});
+
 // ===== 画面遷移 =====
 function goTo(id) {
   // マイルーム/承認画面はアカウントに紐づく画面のため、未ログインなら必ずログインへ誘導する
@@ -285,8 +292,8 @@ function goTo(id) {
   const t = document.getElementById('screen-' + id);
   if (!t) return;
   t.classList.add('active');
-  // 回答中・分析中は誤タップで離脱しないよう、ポータルへ戻るボタンを隠す
-  document.body.classList.toggle('hide-portal-back', id === 'survey' || id === 'analyzing');
+  // 分析中（数秒）だけポータルへ戻るボタンを隠す。回答中は押すと確認が出る。
+  document.body.classList.toggle('hide-portal-back', id === 'analyzing');
   window.scrollTo(0, 0);
   document.documentElement.scrollTop = 0;
   document.body.scrollTop = 0;

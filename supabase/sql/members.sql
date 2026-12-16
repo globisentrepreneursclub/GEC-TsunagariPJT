@@ -1,0 +1,89 @@
+-- 会員（管理者が認めた人）、会員限定イベント、診断とアカウントの紐づけ、おすすめメールの設定。何度流しても壊れない。
+
+create table if not exists public.gec_members (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  approved_at timestamptz not null default now()
+);
+alter table public.gec_members enable row level security;
+revoke all on public.gec_members from anon, authenticated;
+
+create or replace function public.is_member()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (select 1 from gec_members where user_id = auth.uid())
+$$;
+grant execute on function public.is_member() to anon, authenticated;
+
+-- 会員限定のイベントは、会員と管理者にだけ返す
+drop policy if exists events_public_read on public.events;
+create policy events_public_read on public.events for select to anon, authenticated
+  using (is_published and (not members_only or public.is_member()));
+
+-- 管理画面：アカウントの一覧
+create or replace function public.admin_list_accounts()
+returns table(user_id uuid, email text, nickname text, is_member boolean, created_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  return query
+    select u.id, u.email::text,
+      (select d.nickname from diagnosis_results d where d.user_id = u.id order by d.created_at desc limit 1),
+      exists (select 1 from gec_members m where m.user_id = u.id), u.created_at
+    from auth.users u order by u.created_at desc;
+end $$;
+
+create or replace function public.admin_set_member(p_user_id uuid, p_member boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  if p_member then
+    insert into gec_members (user_id) values (p_user_id) on conflict do nothing;
+  else
+    delete from gec_members where user_id = p_user_id;
+  end if;
+end $$;
+
+-- 管理画面：診断をアカウントに紐づける（p_user_id が null なら紐づけを外す）
+create or replace function public.admin_link_diagnosis(p_id uuid, p_user_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  update diagnosis_results set user_id = p_user_id where id = p_id;
+  if not found then raise exception 'diagnosis not found'; end if;
+end $$;
+
+-- おすすめメール：本人が「受け取る」にした人にだけ送る
+alter table public.user_progress add column if not exists event_mail_opt_in boolean not null default false;
+
+create or replace function public.get_my_event_mail()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select event_mail_opt_in from user_progress where user_id = auth.uid()), false)
+$$;
+
+create or replace function public.set_my_event_mail(p_on boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  insert into user_progress (user_id, event_mail_opt_in) values (auth.uid(), coalesce(p_on, false))
+    on conflict (user_id) do update set event_mail_opt_in = excluded.event_mail_opt_in;
+end $$;
+
+-- 同じイベントを同じ人に2回送らないための記録
+create table if not exists public.event_mail_log (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_id uuid not null references public.events(id) on delete cascade,
+  sent_at timestamptz not null default now(),
+  primary key (user_id, event_id)
+);
+alter table public.event_mail_log enable row level security;
+revoke all on public.event_mail_log from anon, authenticated;
+
+revoke all on function public.admin_list_accounts() from public, anon;
+revoke all on function public.admin_set_member(uuid, boolean) from public, anon;
+revoke all on function public.admin_link_diagnosis(uuid, uuid) from public, anon;
+revoke all on function public.get_my_event_mail() from public, anon;
+revoke all on function public.set_my_event_mail(boolean) from public, anon;
+grant execute on function public.admin_list_accounts() to authenticated;
+grant execute on function public.admin_set_member(uuid, boolean) to authenticated;
+grant execute on function public.admin_link_diagnosis(uuid, uuid) to authenticated;
+grant execute on function public.get_my_event_mail() to authenticated;
+grant execute on function public.set_my_event_mail(boolean) to authenticated;
