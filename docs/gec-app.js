@@ -1034,10 +1034,10 @@ async function saveOrShareCardImage() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showImageMsg('✅ 画像を保存しました！', '#34d399');
+    showImageMsg('✅ 画像を保存しました！', '#176b45');
   } catch (err) {
     console.error(err);
-    showImageMsg('⚠️ 生成に失敗しました。再度お試しください。', '#f87171');
+    showImageMsg('⚠️ 生成に失敗しました。再度お試しください。', '#b3261e');
   } finally {
     window.scrollTo(0, scrollY);
     btn.textContent = originalLabel;
@@ -1123,7 +1123,7 @@ async function retryLinkAccount() {
     renderRoom();
     if (warning) warning.innerHTML = originalHtml;
     const msg = document.createElement('div');
-    msg.style.cssText = `text-align:center;margin-top:8px;font-size:0.72rem;color:${linked ? '#34d399' : 'rgba(255,255,255,0.4)'}`;
+    msg.style.cssText = `text-align:center;margin-top:8px;font-size:0.72rem;color:${linked ? '#176b45' : '#5b5b58'}`;
     msg.textContent = created ? '✅ アカウントに新しい診断を作成しました' : linked ? '✅ 紐付けを更新しました' : '紐付け対象の診断が見つかりませんでした';
     warning.after(msg);
     setTimeout(() => msg.remove(), 3500);
