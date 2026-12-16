@@ -1,0 +1,33 @@
+name: Check Access
+
+# 権限の一覧（定義だけで、データの中身は出さない）
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Dump
+        run: |
+          run() {
+            jq -n --arg q "$1" '{query: $q}' | curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/rxfywgedrrtukdhdguxu/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -r '.[] | .d'
+          }
+          echo "@@ policies"
+          run "select schemaname||'.'||tablename||' | '||policyname||' | '||cmd||' | '||roles::text||' | using '||coalesce(qual,'-')||' | check '||coalesce(with_check,'-') as d from pg_policies where schemaname in ('public','storage') order by 1"
+          echo "@@ relations"
+          run "select c.relname||' '||c.relkind::text||' rls='||c.relrowsecurity||' anon='||concat_ws(',',case when has_table_privilege('anon',c.oid,'select') then 'r' end,case when has_table_privilege('anon',c.oid,'insert') then 'a' end,case when has_table_privilege('anon',c.oid,'update') then 'w' end,case when has_table_privilege('anon',c.oid,'delete') then 'd' end)||' auth='||concat_ws(',',case when has_table_privilege('authenticated',c.oid,'select') then 'r' end,case when has_table_privilege('authenticated',c.oid,'insert') then 'a' end,case when has_table_privilege('authenticated',c.oid,'update') then 'w' end,case when has_table_privilege('authenticated',c.oid,'delete') then 'd' end) as d from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','v','m') order by 1"
+          echo "@@ columns"
+          run "select table_name||': '||string_agg(column_name||' '||data_type, ', ' order by ordinal_position) as d from information_schema.columns where table_schema='public' group by table_name order by 1"
+          echo "@@ fks"
+          run "select conrelid::regclass::text||' '||pg_get_constraintdef(oid) as d from pg_constraint where contype='f' and connamespace='public'::regnamespace or contype='f' and confrelid='auth.users'::regclass order by 1"
+          echo "@@ buckets"
+          run "select id||' public='||public as d from storage.buckets"
+          echo "@@ views"
+          run "select viewname||': '||definition as d from pg_views where schemaname='public'"
+          echo "@@ functions"
+          run "select '### anon='||has_function_privilege('anon',p.oid,'execute')||' auth='||has_function_privilege('authenticated',p.oid,'execute')||' definer='||p.prosecdef||E'\n'||pg_get_functiondef(p.oid) as d from pg_proc p where p.pronamespace='public'::regnamespace order by proname"
