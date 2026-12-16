@@ -22,9 +22,16 @@ jobs:
               select * into r from public.get_my_level();
               raise notice 'ok';
               raise exception 'RESULT ok level=%', r.level;
-            exception when ambiguous_column then raise exception 'RESULT error: %', sqlerrm;
+            exception when others then raise exception 'RESULT error: %', sqlerrm;
             end;
           end $$;
           SQL
           jq -Rs '{query: .}' t.sql | curl -sS -X POST "https://api.supabase.com/v1/projects/rxfywgedrrtukdhdguxu/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -r '.message // .'
+          echo "== members per quest"
+          q="select 'lv=' || coalesce(up.level,1) || case when coalesce(up.level,1) = 1 then ' chara=' || d.main_character else '' end || ' n=' || count(*) as def from (select distinct on (user_id) user_id, main_character from public.diagnosis_results where user_id is not null order by user_id, created_at desc) d left join public.user_progress up on up.user_id = d.user_id group by coalesce(up.level,1), case when coalesce(up.level,1) = 1 then ' chara=' || d.main_character else '' end order by 1"
+          jq -n --arg q "$q" '{query: $q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/rxfywgedrrtukdhdguxu/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -r '.[] | .def'
+          echo "== anonymous diagnoses"
+          jq -n '{query: "select count(*) as def from public.diagnosis_results where user_id is null"}' | curl -sS -X POST "https://api.supabase.com/v1/projects/rxfywgedrrtukdhdguxu/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -r '.[] | .def'

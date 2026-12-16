@@ -183,3 +183,21 @@ revoke all on function public.admin_list_email_links() from public, anon;
 revoke all on function public.admin_link_diagnosis_email(uuid, text) from public, anon;
 grant execute on function public.admin_list_email_links() to authenticated;
 grant execute on function public.admin_link_diagnosis_email(uuid, text) to authenticated;
+
+-- 自分の Lv。戻り値の列名 level と表の列名が同じで「どちらか分からない」エラーになっていたので、表の名前を付けて書く。
+create or replace function public.get_my_level()
+returns table(level integer, pending_claim_id uuid, pending_achievement_text text, pending_approvals_required integer, pending_approvals_count integer, pending_created_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+declare v_level integer; v_claim record;
+begin
+  if auth.uid() is null then return; end if;
+  select coalesce((select up.level from user_progress up where up.user_id = auth.uid()), 1) into v_level;
+  select c.id, c.achievement_text, c.approvals_required, c.created_at into v_claim
+    from level_claims c where c.user_id = auth.uid() and c.status = 'pending' limit 1;
+  if v_claim.id is null then
+    return query select v_level, null::uuid, null::text, null::integer, null::integer, null::timestamptz;
+  else
+    return query select v_level, v_claim.id, v_claim.achievement_text, v_claim.approvals_required,
+      (select count(*)::integer from level_approvals a where a.claim_id = v_claim.id), v_claim.created_at;
+  end if;
+end $$;
