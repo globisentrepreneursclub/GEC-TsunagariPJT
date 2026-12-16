@@ -41,7 +41,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function run({ env, fetchImpl = fetch, log = console.log }) {
   if (!env.SUPABASE_ACCESS_TOKEN) { log('SUPABASE_ACCESS_TOKEN が未設定のためスキップします。'); return { sent: 0 }; }
   const ref = env.PROJECT_REF || 'rxfywgedrrtukdhdguxu';
-  const siteUrl = env.SITE_URL || 'https://globisentrepreneursclub.github.io/GEC-TsunagariPJT/portal.html';
+  const siteUrl = env.SITE_URL || 'https://globisentrepreneursclub.github.io/GEC-TsunagariPJT/index.html';
   const dryRun = env.DRY_RUN !== 'false';
   const query = async sql => {
     const res = await fetchImpl(`https://api.supabase.com/v1/projects/${ref}/database/query`, {

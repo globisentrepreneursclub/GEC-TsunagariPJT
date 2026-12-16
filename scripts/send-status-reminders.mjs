@@ -33,7 +33,7 @@ export async function run({ env, fetchImpl = fetch, log = console.log }) {
   const dryRun = env.DRY_RUN !== 'false';
   const maxPerRun = parseInt(env.MAX_PER_RUN || '20', 10);
   const staleDays = parseInt(env.STALE_DAYS || '365', 10);
-  const siteUrl = env.SITE_URL || 'https://globisentrepreneursclub.github.io/GEC-TsunagariPJT/index.html';
+  const siteUrl = env.SITE_URL || 'https://globisentrepreneursclub.github.io/GEC-TsunagariPJT/quest.html';
 
   const rpc = async (name, body) => {
     const res = await fetchImpl(`${url}/rest/v1/rpc/${name}`, {

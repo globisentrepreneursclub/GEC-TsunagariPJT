@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>イベント | GEC ポータル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+article{max-width:880px;margin:0 auto;padding:32px 16px 72px;display:flex;flex-direction:column;gap:20px}
+article h1{font-size:clamp(24px,5vw,36px);line-height:1.45}
+.meta{color:var(--muted);font-size:14px;line-height:1.8;margin:0}
+.lead-img{width:100%;max-height:420px;object-fit:contain;background:var(--raised);border-radius:4px}
+.text{white-space:pre-wrap;line-height:1.9;margin:0;overflow-wrap:anywhere}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gallery a{display:block;aspect-ratio:4/3;background:var(--raised);border-radius:4px;overflow:hidden}
+.gallery img{width:100%;height:100%;object-fit:cover;display:block}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="index.html" aria-label="GEC トップへ"><img src="assets/gec-logo.png" alt="GEC GLOBIS ENTREPRENEURS CLUB"></a>
+    <a class="btn btn-outline btn-sm" href="index.html#events">イベント一覧へ</a>
+  </div>
+</header>
+<main><article id="page"><div class="empty">読み込み中...</div></article></main>
+<script src="assets/site.js"></script>
+<script>
+(async function(){
+  const page=document.getElementById('page');
+  const fail=m=>{page.innerHTML=`<div class="empty">${esc(m)}</div>`};
+  const id=new URLSearchParams(location.search).get('id')||'';
+  if(typeof SUPABASE_URL==='undefined')return fail('設定が読み込めませんでした。');
+  if(!/^[0-9a-f-]{36}$/i.test(id))return fail('ページのURLが正しくありません。');
+  const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data:e,error}=await sb.from('events').select('*').eq('id',id).maybeSingle();
+  if(error||!e)return fail('このイベントは見つかりませんでした。会員限定の場合は、ポータルでログインしてから開いてください。');
+  const s=new Date(e.starts_at), past=new Date(e.ends_at||e.starts_at)<Date.now();
+  document.title=`${e.title} | GEC ポータル`;
+  const when=s.toLocaleString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
+
+  // 写真は非公開の保管場所にあるので、期限付きのURLを作って表示する
+  let urls=[];
+  const {data:photos}=await sb.from('event_photos').select('path').eq('event_id',id).order('created_at');
+  if(photos&&photos.length){
+    const {data:signed}=await sb.storage.from('event-photos').createSignedUrls(photos.map(p=>p.path),3600);
+    urls=(signed||[]).map(x=>x.signedUrl).filter(Boolean);
+  }
+  const img=/^https:\/\//i.test(e.image_url||'')?e.image_url:'';
+  const apply=safeUrl(e.apply_url), info=safeUrl(e.info_url);
+  page.innerHTML=`
+    <p class="eyebrow">${past?'EVENT REPORT':'EVENT'}</p>
+    ${e.members_only?'<span class="badge">会員限定</span>':''}
+    <h1>${esc(e.title)}</h1>
+    <p class="meta">${esc(when)}${e.location?'<br>'+esc(e.location):''}</p>
+    ${img&&!urls.length?`<img class="lead-img" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}
+    ${e.report?`<h2>開催報告</h2><p class="text">${esc(e.report)}</p>`:''}
+    ${urls.length?`<h2>写真</h2><div class="gallery">${urls.map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(e.title)}の写真${i+1}" loading="lazy"></a>`).join('')}</div>`:''}
+    ${past&&!e.report&&!urls.length?'<div class="empty">開催報告はまだありません。</div>':''}
+    ${e.description?`<h2>イベント概要</h2><p class="text">${esc(e.description)}</p>`:''}
+    ${(apply&&!past)||info?`<div style="display:flex;gap:10px;flex-wrap:wrap">
+      ${apply&&!past?`<a class="btn btn-primary" href="${esc(apply)}" target="_blank" rel="noopener noreferrer">申し込む</a>`:''}
+      ${info?`<a class="btn btn-outline" href="${esc(info)}" target="_blank" rel="noopener noreferrer">元の告知を見る</a>`:''}</div>`:''}`;
+})();
+</script>
+</body>
+</html>

@@ -56,8 +56,13 @@ async function loginWithGoogle() {
   if (!supabaseClient) return;
   await supabaseClient.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: window.location.origin + window.location.pathname }
+    options: { redirectTo: loginReturnUrl() }
   });
+}
+// ログインの戻り先は、登録済みの index.html（ポータル）。ポータルが下の目印を見て診断へ送り返す
+function loginReturnUrl() {
+  if (!sessionStorage.getItem('fq_next_screen')) sessionStorage.setItem('fq_return_url', 'quest.html');
+  return new URL('index.html', window.location.href).href;
 }
 
 // ログイン後にOAuthリダイレクトで戻ってきた際、続きの画面に自動で進めるための版。
@@ -68,7 +73,7 @@ async function loginWithGoogleThen(nextScreen) {
   sessionStorage.setItem('fq_next_screen', nextScreen);
   await supabaseClient.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: window.location.origin + window.location.pathname }
+    options: { redirectTo: loginReturnUrl() }
   });
 }
 
@@ -172,17 +177,17 @@ function renderAuthUI() {
       const name = currentUser.user_metadata?.full_name || currentUser.email || 'ログイン中';
       const avatar = currentUser.user_metadata?.avatar_url;
       const mypageLink = myProfileId
-        ? `<button onclick="goToMyRoom()" style="background:none;border:none;color:#60a5fa;font-size:0.72rem;cursor:pointer;text-decoration:underline;padding:0;font-family:'Noto Sans JP',sans-serif">マイルーム</button>`
+        ? `<button onclick="goToMyRoom()" style="background:none;border:none;color:var(--accent);font-size:0.72rem;cursor:pointer;text-decoration:underline;padding:0;font-family:'Noto Sans JP',sans-serif">マイルーム</button>`
         : '';
       slot.innerHTML = `
-        <div style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:rgba(255,255,255,0.6)">
+        <div style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:var(--sub)">
           ${avatar ? `<img src="${avatar}" style="width:20px;height:20px;border-radius:50%">` : ''}
           <span style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span>
           ${mypageLink}
-          <button onclick="logout()" style="background:none;border:none;color:#60a5fa;font-size:0.72rem;cursor:pointer;text-decoration:underline;padding:0">ログアウト</button>
+          <button onclick="logout()" style="background:none;border:none;color:var(--accent);font-size:0.72rem;cursor:pointer;text-decoration:underline;padding:0">ログアウト</button>
         </div>`;
     } else {
-      slot.innerHTML = `<button onclick="loginWithGoogle()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(96,165,250,0.25);color:rgba(255,255,255,0.8);border-radius:20px;padding:5px 12px;font-size:0.72rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif">Googleでログイン</button>`;
+      slot.innerHTML = `<button onclick="loginWithGoogle()" style="background:var(--raised);border:1px solid rgba(96,165,250,0.25);color:var(--ink);border-radius:20px;padding:5px 12px;font-size:0.72rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif">Googleでログイン</button>`;
     }
   });
 }
@@ -279,7 +284,7 @@ function createParticles() {
 
 // 回答の途中でポータルへ移ると回答が消えるので、移る前に確かめる
 document.addEventListener('click', e => {
-  if (!e.target.closest('a[href="portal.html"]')) return;
+  if (!e.target.closest('a[data-portal]')) return;
   const survey = document.getElementById('screen-survey');
   if (survey && survey.classList.contains('active') && !confirm('ポータルに戻ると、ここまでの回答は消えます。戻りますか？')) e.preventDefault();
 });
@@ -521,21 +526,21 @@ function renderDetail() {
   document.getElementById('detail-status').innerHTML = params.map(([K,L]) => `
     <div>
       <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:0.75rem;color:rgba(255,255,255,0.5)">${L}</span>
-        <span style="font-size:0.75rem;font-weight:700;color:${P_COLORS[K]}">${r.parameterScores[K]}</span>
+        <span style="font-size:0.75rem;color:var(--sub)">${L}</span>
+        <span style="font-size:0.75rem;font-weight:700;color:var(--ink)">${r.parameterScores[K]}</span>
       </div>
       <div class="status-bar"><div class="status-fill" style="width:${norm[K]}%;background:${P_COLORS[K]};transition:width 1s ease 0.3s"></div></div>
     </div>`).join('');
 
   document.getElementById('detail-strengths').innerHTML = main.strengths.map(s =>
-    `<li style="display:flex;align-items:flex-start;gap:8px;font-size:0.9rem"><span style="color:#60a5fa;margin-top:2px">▸</span><span>${s}</span></li>`).join('');
+    `<li style="display:flex;align-items:flex-start;gap:8px;font-size:0.9rem"><span style="color:var(--accent);margin-top:2px">▸</span><span>${s}</span></li>`).join('');
 
   document.getElementById('detail-weaknesses').innerHTML = main.weaknesses.map(w =>
-    `<li style="display:flex;align-items:flex-start;gap:8px;font-size:0.9rem;color:rgba(255,255,255,0.75)"><span style="color:#818cf8;margin-top:2px">◇</span><span>${w}</span></li>`).join('');
+    `<li style="display:flex;align-items:flex-start;gap:8px;font-size:0.9rem;color:var(--ink)"><span style="color:#818cf8;margin-top:2px">◇</span><span>${w}</span></li>`).join('');
 
   document.getElementById('detail-compat').innerHTML = main.compatibleCharacters.map(name => {
     const c = Object.values(CHARACTERS).find(x => x.name === name);
-    return c ? `<div class="gec-card" style="padding:12px;text-align:center;flex:1"><div style="font-size:1.8rem;margin-bottom:4px">${c.emoji}</div><div style="font-size:0.8rem;font-weight:700">${c.name}</div><div style="font-size:0.65rem;color:rgba(255,255,255,0.45)">${c.entrepreneurType}</div></div>` : '';
+    return c ? `<div class="gec-card" style="padding:12px;text-align:center;flex:1"><div style="font-size:1.8rem;margin-bottom:4px">${c.emoji}</div><div style="font-size:0.8rem;font-weight:700">${c.name}</div><div style="font-size:0.65rem;color:var(--sub)">${c.entrepreneurType}</div></div>` : '';
   }).join('');
 
   renderPortraitState();
@@ -772,7 +777,7 @@ async function renderQuest() {
   const hints = level === 1 ? (HINTS[r.mainCharacter] || null) : null;
   document.getElementById('quest-hints-card').classList.toggle('hidden', !hints);
   if (hints) {
-    document.getElementById('quest-hints').innerHTML = hints.map(h => `<div style="display:flex;gap:8px"><span style="color:#60a5fa">▸</span><span>${h}</span></div>`).join('');
+    document.getElementById('quest-hints').innerHTML = hints.map(h => `<div style="display:flex;gap:8px"><span style="color:var(--accent)">▸</span><span>${h}</span></div>`).join('');
   }
 
   const submitCard  = document.getElementById('quest-submit-card');
@@ -824,12 +829,12 @@ async function submitQuestClaim() {
 // ===== 仲間のクエスト承認 =====
 async function renderApprovals() {
   const listEl = document.getElementById('approve-list');
-  listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:rgba(255,255,255,0.4)">読み込み中...</div>';
+  listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:var(--sub)">読み込み中...</div>';
   try {
     const { data, error } = await supabaseClient.rpc('get_pending_claims_to_approve');
-    if (error) { console.error('get_pending_claims_to_approve error:', error); listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:#f87171">読み込みに失敗しました</div>'; return; }
+    if (error) { console.error('get_pending_claims_to_approve error:', error); listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:#b3261e">読み込みに失敗しました</div>'; return; }
     if (!data || !data.length) {
-      listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:rgba(255,255,255,0.4);padding:20px 0">今は承認待ちの申請がありません</div>';
+      listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:var(--sub);padding:20px 0">今は承認待ちの申請がありません</div>';
       return;
     }
     listEl.innerHTML = data.map(c => {
@@ -839,20 +844,20 @@ async function renderApprovals() {
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
           <span style="font-size:1.4rem">${main ? main.emoji : '❓'}</span>
           <div style="flex:1">
-            <div style="font-size:0.85rem;font-weight:700">${escapeHtmlClient(c.nickname) || '???'} <span style="font-size:0.68rem;color:rgba(255,255,255,0.4)">Lv.${c.from_level}→${c.to_level}</span></div>
-            <div style="font-size:0.65rem;color:rgba(255,255,255,0.35)">${dateStr}</div>
+            <div style="font-size:0.85rem;font-weight:700">${escapeHtmlClient(c.nickname) || '???'} <span style="font-size:0.68rem;color:var(--sub)">Lv.${c.from_level}→${c.to_level}</span></div>
+            <div style="font-size:0.65rem;color:var(--sub)">${dateStr}</div>
           </div>
         </div>
-        <p style="font-size:0.85rem;line-height:1.6;color:rgba(255,255,255,0.8);white-space:pre-wrap;margin-bottom:12px">${escapeHtmlClient(c.achievement_text)}</p>
+        <p style="font-size:0.85rem;line-height:1.6;color:var(--ink);white-space:pre-wrap;margin-bottom:12px">${escapeHtmlClient(c.achievement_text)}</p>
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:0.72rem;color:#93c5fd">承認 ${c.approvals_count}/${c.approvals_required}人</span>
+          <span style="font-size:0.72rem;color:var(--accent)">承認 ${c.approvals_count}/${c.approvals_required}人</span>
           <button class="btn-secondary" style="font-size:0.78rem;padding:8px 16px" ${c.already_approved ? 'disabled' : ''} onclick="approveClaim('${c.claim_id}', this)">${c.already_approved ? '✅ 承認済み' : '承認する'}</button>
         </div>
       </div>`;
     }).join('');
   } catch (e) {
     console.error('renderApprovals failed:', e);
-    listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:#f87171">読み込みに失敗しました</div>';
+    listEl.innerHTML = '<div style="text-align:center;font-size:0.85rem;color:#b3261e">読み込みに失敗しました</div>';
   }
 }
 
@@ -929,7 +934,7 @@ function copyShareText() {
 // ===== SNSシェア =====
 // 誰でも診断を始められる入り口URL（常に存在する）
 function getDiagnoseUrl() {
-  return `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}index.html`;
+  return `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}quest.html`;
 }
 
 // 自分の診断結果の公開マイページURL（診断がまだ保存中/未確定なら空文字）
@@ -1081,14 +1086,14 @@ async function renderRoom() {
 async function retryLinkAccount() {
   const warning = document.getElementById('room-link-warning');
   const originalHtml = warning ? warning.innerHTML : '';
-  if (warning) warning.innerHTML = '<span style="font-size:0.72rem;color:rgba(255,255,255,0.5)">確認中...</span>';
+  if (warning) warning.innerHTML = '<span style="font-size:0.72rem;color:var(--sub)">確認中...</span>';
   try {
     if (supabaseClient) {
       const { data: { session } } = await supabaseClient.auth.getSession();
       currentUser = session ? session.user : null;
     }
     if (!currentUser) {
-      if (warning) warning.innerHTML = '<span style="font-size:0.72rem;color:#f87171">ログインされていません</span>';
+      if (warning) warning.innerHTML = '<span style="font-size:0.72rem;color:#b3261e">ログインされていません</span>';
       setTimeout(() => { if (warning) warning.innerHTML = originalHtml; }, 2500);
       return;
     }
@@ -1279,26 +1284,26 @@ async function toggleDiagnosisHistory() {
   if (!willOpen) return;
 
   const listEl = document.getElementById('room-history-list');
-  listEl.innerHTML = '<div style="font-size:0.82rem;color:rgba(255,255,255,0.4)">読み込み中...</div>';
+  listEl.innerHTML = '<div style="font-size:0.82rem;color:var(--sub)">読み込み中...</div>';
   try {
     const { data, error } = await supabaseClient.rpc('get_my_diagnosis_history');
-    if (error) { console.error('get_my_diagnosis_history error:', error); listEl.innerHTML = '<div style="font-size:0.82rem;color:#f87171">読み込みに失敗しました</div>'; return; }
-    if (!data || !data.length) { listEl.innerHTML = '<div style="font-size:0.82rem;color:rgba(255,255,255,0.4)">診断履歴がありません</div>'; return; }
+    if (error) { console.error('get_my_diagnosis_history error:', error); listEl.innerHTML = '<div style="font-size:0.82rem;color:#b3261e">読み込みに失敗しました</div>'; return; }
+    if (!data || !data.length) { listEl.innerHTML = '<div style="font-size:0.82rem;color:var(--sub)">診断履歴がありません</div>'; return; }
     listEl.innerHTML = data.map(row => {
       const main = CHARACTERS[row.main_character];
       const dateStr = new Date(row.created_at).toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' });
       const isCurrent = row.id === myProfileId;
-      return `<a href="profile.html?id=${encodeURIComponent(row.id)}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);text-decoration:none;color:#fff">
+      return `<a href="profile.html?id=${encodeURIComponent(row.id)}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--raised);text-decoration:none;color:#fff">
         <span style="font-size:1.4rem">${main ? main.emoji : '❓'}</span>
         <div style="flex:1">
-          <div style="font-size:0.85rem;font-weight:700">${main ? main.name : row.main_character}${row.is_hybrid ? ' ✨' : ''}${isCurrent ? ' <span style="font-size:0.65rem;color:#60a5fa">（現在）</span>' : ''}</div>
-          <div style="font-size:0.68rem;color:rgba(255,255,255,0.4)">${dateStr}</div>
+          <div style="font-size:0.85rem;font-weight:700">${main ? main.name : row.main_character}${row.is_hybrid ? ' ✨' : ''}${isCurrent ? ' <span style="font-size:0.65rem;color:var(--accent)">（現在）</span>' : ''}</div>
+          <div style="font-size:0.68rem;color:var(--sub)">${dateStr}</div>
         </div>
       </a>`;
     }).join('');
   } catch (e) {
     console.error('toggleDiagnosisHistory failed:', e);
-    listEl.innerHTML = '<div style="font-size:0.82rem;color:#f87171">読み込みに失敗しました</div>';
+    listEl.innerHTML = '<div style="font-size:0.82rem;color:#b3261e">読み込みに失敗しました</div>';
   }
 }
 

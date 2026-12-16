@@ -76,6 +76,22 @@
     </form>
     <datalist id="tag-hints"><option value="教育"><option value="地域"><option value="テクノロジー"><option value="医療・福祉"><option value="環境"><option value="コミュニティ"><option value="エンタメ"><option value="食"><option value="働き方"><option value="SaaS・ソフトウェア"><option value="D2C・EC"><option value="フィンテック"><option value="海外展開"><option value="資金調達・投資"><option value="ディープテック"><option value="ソーシャルビジネス"><option value="ものづくり"><option value="起業に興味"><option value="起業準備"><option value="副業・個人活動"><option value="起業済み"><option value="新規事業"></datalist>
     <p class="text-xs text-gray-500 mt-2">タグは、診断の関心テーマ・フェーズと同じ名前にすると「おすすめ」に反映されます（入力時に候補が出ます）。</p>
+    <div id="report-panel" class="hidden mt-4 border border-yellow-400/50 rounded-lg p-3 text-sm">
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="font-bold">📸 開催報告：<span id="report-title"></span></span>
+        <a id="report-link" target="_blank" rel="noopener" class="text-xs underline text-yellow-300">ページを見る</a>
+        <button type="button" onclick="$('report-panel').classList.add('hidden')" class="ml-auto text-xs border border-[#2a2d38] rounded px-2 py-1">閉じる</button>
+      </div>
+      <textarea id="report-text" rows="6" maxlength="5000" aria-label="開催報告の文章" placeholder="当日の様子、参加人数、次回の予定など" class="w-full bg-[#0f1117] border border-[#2a2d38] rounded px-3 py-1.5"></textarea>
+      <button type="button" onclick="saveReport()" class="bg-yellow-500 text-black font-bold rounded px-4 py-1.5 mt-1">文章を保存</button>
+      <div class="mt-3">
+        <label for="report-files" class="block font-bold mb-1">写真を追加（複数選べます）</label>
+        <p class="text-xs text-gray-400 mb-1">写っている人に、掲載してよいか確かめてから載せてください。撮影場所などの情報は、アップロードのときに取り除かれます。</p>
+        <input id="report-files" type="file" accept="image/*" multiple onchange="uploadPhotos(this)">
+        <p id="report-msg" role="status" class="text-xs text-gray-300 mt-1"></p>
+        <div id="report-photos" class="flex flex-wrap gap-2 mt-2"></div>
+      </div>
+    </div>
     <div id="ev-list" class="mt-4 text-sm"></div>
   </section>
 
@@ -184,6 +200,7 @@ async function loadEvents() {
     <span class="font-bold">${esc(e.title)}</span>${e.is_published ? '' : '<span class="text-xs text-gray-500">（非公開）</span>'}${e.members_only ? '<span class="text-[10px] border border-yellow-400/60 text-yellow-300 rounded px-1.5">会員限定</span>' : ''}
     ${sameStart.get(e.starts_at) > 1 ? '<span class="text-[10px] border border-orange-400/60 text-orange-300 rounded px-1.5">同じ日時のイベントがほかにもあります（重複かも）</span>' : ''}
     <span class="ml-auto flex gap-2">
+      <button onclick="openReport('${esc(e.id)}')" class="text-xs border border-yellow-400/60 text-yellow-300 rounded px-2 py-1">開催報告・写真</button>
       <button onclick="editEvent('${esc(e.id)}')" class="text-xs border border-[#2a2d38] rounded px-2 py-1">編集</button>
       <button onclick="deleteEvent('${esc(e.id)}')" class="text-xs text-red-400 border border-red-400/40 rounded px-2 py-1">削除</button>
     </span></div>`).join('') || '<span class="text-gray-500">まだイベントがありません。</span>';
@@ -493,6 +510,73 @@ async function deleteEvent(id) {
   const { error } = await sbClient.rpc('admin_delete_event', { p_id: id });
   if (error) { alert('削除に失敗しました: ' + error.message); return; }
   loadEvents();
+}
+
+// ===== 開催報告 =====
+let reportId = null, reportPhotos = [];
+async function openReport(id) {
+  const e = allEvents.find(x => x.id === id); if (!e) return;
+  reportId = id;
+  $('report-title').textContent = e.title;
+  $('report-link').href = 'event.html?id=' + encodeURIComponent(id);
+  $('report-text').value = e.report || '';
+  $('report-msg').textContent = '';
+  $('report-panel').classList.remove('hidden');
+  $('report-panel').scrollIntoView({ behavior: 'smooth' });
+  await loadPhotos();
+}
+async function saveReport() {
+  const id = reportId;
+  const { error } = await sbClient.rpc('admin_set_event_report', { p_id: id, p_report: $('report-text').value });
+  if (error) { alert('保存に失敗しました: ' + error.message); return; }
+  $('report-msg').textContent = '✅ 文章を保存しました。';
+  loadEvents();
+}
+async function loadPhotos() {
+  const id = reportId;
+  const { data, error } = await sbClient.from('event_photos').select('id, path').eq('event_id', id).order('created_at');
+  if (error) { $('report-photos').textContent = '⚠️ ' + error.message; return; }
+  const signed = data.length ? (await sbClient.storage.from('event-photos').createSignedUrls(data.map(p => p.path), 3600)).data || [] : [];
+  if (id !== reportId) return;
+  reportPhotos = data;
+  $('report-photos').innerHTML = data.map((p, i) => `<figure class="w-32"><img src="${esc(signed[i]?.signedUrl || '')}" alt="写真${i + 1}" class="w-32 h-24 object-cover rounded">
+    <button type="button" onclick="deletePhoto(${i})" class="text-xs text-red-400 border border-red-400/40 rounded px-2 py-0.5 mt-1">削除</button></figure>`).join('');
+}
+// 長い辺を1600pxに縮めて JPEG にする（撮影場所などの情報もここで消える）
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, ng) => c.toBlob(b => b ? ok(b) : ng(new Error('変換できませんでした')), 'image/jpeg', 0.85));
+}
+async function uploadPhotos(input) {
+  const id = reportId, files = [...input.files];
+  let done = 0; const failed = [];
+  for (const f of files) {
+    $('report-msg').textContent = `アップロード中... ${done + failed.length + 1}/${files.length}`;
+    try {
+      const path = `${id}/${crypto.randomUUID()}.jpg`;
+      const up = await sbClient.storage.from('event-photos').upload(path, await shrink(f), { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const row = await sbClient.from('event_photos').insert({ event_id: id, path });
+      if (row.error) { await sbClient.storage.from('event-photos').remove([path]); throw row.error; }
+      done++;
+    } catch (e) { failed.push(f.name + '（' + e.message + '）'); }
+  }
+  input.value = '';
+  $('report-msg').textContent = `✅ ${done}枚を追加しました。` + (failed.length ? ` 失敗: ${failed.join('、')}` : '');
+  loadPhotos();
+}
+async function deletePhoto(i) {
+  const p = reportPhotos[i];
+  if (!p || !confirm('この写真を削除します。元に戻せません。')) return;
+  const file = await sbClient.storage.from('event-photos').remove([p.path]);
+  if (file.error) { alert('削除に失敗しました: ' + file.error.message); return; }
+  const row = await sbClient.from('event_photos').delete().eq('id', p.id);
+  if (row.error) alert('削除に失敗しました: ' + row.error.message);
+  loadPhotos();
 }
 
 // ===== 会員とアカウント =====

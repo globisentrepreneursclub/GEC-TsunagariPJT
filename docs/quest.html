@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Founder Quest - GEC起業家診断</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Barlow:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/quest.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="index.html" data-portal aria-label="GECポータルへ戻る"><img src="assets/gec-logo.png" alt="GEC GLOBIS ENTREPRENEURS CLUB"></a>
+    <nav class="quest-nav" aria-label="メインメニュー">
+      <a href="index.html" data-portal>ポータル</a>
+      <a href="members.html" data-portal>メンバー</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ========================================================
+     SCREEN 1: トップ
+======================================================== -->
+<div id="screen-top" class="screen active">
+<section class="q-hero night-panel">
+<p class="eyebrow">FOUNDER QUEST ／ 起業家タイプ診断</p>
+<h1>あなたの起業家タイプが、<br><span class="text-accent">RPGキャラ</span>になる。</h1>
+<p>40問に答えると、起業家としての強み・伸びしろ・相性の良い仲間が分かります。結果はプロフィールになり、GECの仲間に共有できます。</p>
+<button class="btn-primary" onclick="requireLoginThenGoTo('start')">Googleでログインして診断する</button>
+<div class="q-meta"><span>⏱ 約5〜7分</span><span>🔐 Googleログイン</span><span>💡 経験不問</span></div>
+<div style="display:flex;justify-content:center;margin-top:20px" data-auth-slot></div>
+</section>
+<section class="q-types">
+<p class="eyebrow">8 TYPES</p>
+<h2>8つの起業家タイプ</h2>
+<div class="q-grid">
+<div class="q-type"><span aria-hidden="true">⚔️</span><strong>勇者</strong><small>ビジョン牽引型</small></div>
+<div class="q-type"><span aria-hidden="true">🛡️</span><strong>戦士</strong><small>実行突破型</small></div>
+<div class="q-type"><span aria-hidden="true">🙏</span><strong>僧侶</strong><small>共感支援型</small></div>
+<div class="q-type"><span aria-hidden="true">🔮</span><strong>魔法使い</strong><small>創造発明型</small></div>
+<div class="q-type"><span aria-hidden="true">🗡️</span><strong>トレジャーハンター</strong><small>機会発見型</small></div>
+<div class="q-type"><span aria-hidden="true">💰</span><strong>商人</strong><small>事業設計型</small></div>
+<div class="q-type"><span aria-hidden="true">🧠</span><strong>軍師</strong><small>戦略分析型</small></div>
+<div class="q-type"><span aria-hidden="true">✨</span><strong>召喚士</strong><small>チーム形成型</small></div>
+</div>
+</section>
+</div>
+
+<!-- ========================================================
+     SCREEN 2: 診断開始
+======================================================== -->
+<div id="screen-start" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:12px 20px 60px">
+<div style="text-align:center;margin-bottom:28px">
+<div class="sec-chip" style="margin-bottom:16px">診断について</div>
+<h2 style="font-size:1.4rem;font-weight:900;margin-bottom:8px">Founder Questを<br>開始します</h2>
+<p style="font-size:0.85rem;color:var(--sub)">40問に答えると、あなたの起業家キャラが分かります。</p>
+</div>
+<div class="gec-card" style="padding:20px;margin-bottom:16px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:14px">診断でわかること</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:flex-start;gap:12px"><span style="font-size:1.4rem">⚔️</span><div><div style="font-size:0.9rem;font-weight:700;margin-bottom:2px">あなたのキャラタイプ</div><div style="font-size:0.78rem;color:var(--sub)">8種類の起業家RPGキャラに分類</div></div></div>
+<div style="display:flex;align-items:flex-start;gap:12px"><span style="font-size:1.4rem">💪</span><div><div style="font-size:0.9rem;font-weight:700;margin-bottom:2px">起業家としての強み</div><div style="font-size:0.78rem;color:var(--sub)">8パラメータで詳しく表示</div></div></div>
+<div style="display:flex;align-items:flex-start;gap:12px"><span style="font-size:1.4rem">🌱</span><div><div style="font-size:0.9rem;font-weight:700;margin-bottom:2px">伸びしろ</div><div style="font-size:0.78rem;color:var(--sub)">成長のヒントを提案</div></div></div>
+<div style="display:flex;align-items:flex-start;gap:12px"><span style="font-size:1.4rem">🤝</span><div><div style="font-size:0.9rem;font-weight:700;margin-bottom:2px">相性の良い仲間</div><div style="font-size:0.78rem;color:var(--sub)">チームを組むべきキャラが分かる</div></div></div>
+<div style="display:flex;align-items:flex-start;gap:12px"><span style="font-size:1.4rem">🎯</span><div><div style="font-size:0.9rem;font-weight:700;margin-bottom:2px">初回クエスト</div><div style="font-size:0.78rem;color:var(--sub)">今すぐ取り組める行動提案</div></div></div>
+</div>
+</div>
+<div class="gec-card-blue" style="padding:14px;margin-bottom:28px;text-align:center">
+<p style="color:var(--accent);font-size:0.88rem">正解はありません。直感で答えてください。</p>
+</div>
+<div style="display:flex;gap:10px">
+<button class="btn-secondary" style="flex:1" onclick="goTo('top')">← 戻る</button>
+<button class="btn-primary" style="flex:2" onclick="requireLoginThenGoTo('profile')">診断を始める →</button>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 3: 基本情報入力
+======================================================== -->
+<div id="screen-profile" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:12px 20px 60px">
+<div style="text-align:center;margin-bottom:24px">
+<div class="sec-chip" style="margin-bottom:12px">プロフィール</div>
+<h2 style="font-size:1.3rem;font-weight:900">あなたのことを教えてください</h2>
+<p style="font-size:0.78rem;color:var(--sub);margin-top:4px">診断結果に表示されます</p>
+</div>
+<div style="margin-bottom:22px">
+<label style="display:block;font-size:0.82rem;font-weight:700;color:var(--accent);margin-bottom:8px">ニックネーム <span style="color:#b3261e">*</span></label>
+<input type="text" id="nickname-input" class="rpg-input" placeholder="例：ショウジ" maxlength="20">
+<p style="font-size:0.72rem;color:var(--sub);margin-top:5px">結果画面で使用します（最大20文字）</p>
+</div>
+<div style="margin-bottom:22px">
+<label style="display:block;font-size:0.82rem;font-weight:700;color:var(--accent);margin-bottom:8px">起業経験 <span style="font-size:0.72rem;color:var(--sub);font-weight:400">（任意）</span></label>
+<div style="display:flex;flex-direction:column;gap:8px" id="stage-options">
+<button class="radio-option" data-value="interested" onclick="selectStage(this)">起業に興味がある</button>
+<button class="radio-option" data-value="preparing" onclick="selectStage(this)">起業準備中</button>
+<button class="radio-option" data-value="side" onclick="selectStage(this)">副業・個人活動をしている</button>
+<button class="radio-option" data-value="founded" onclick="selectStage(this)">すでに起業している</button>
+<button class="radio-option" data-value="corporate" onclick="selectStage(this)">新規事業に関わっている</button>
+</div>
+</div>
+<div style="margin-bottom:32px">
+<label style="display:block;font-size:0.82rem;font-weight:700;color:var(--accent);margin-bottom:8px">関心テーマ <span style="font-size:0.72rem;color:var(--sub);font-weight:400">（任意・複数可）</span></label>
+<div style="display:flex;flex-wrap:wrap;gap:8px" id="interest-chips">
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="education">教育</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="local">地域</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="tech">テクノロジー</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="health">医療・福祉</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="env">環境</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="community">コミュニティ</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="ent">エンタメ</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="food">食</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="work">働き方</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="saas">SaaS・ソフトウェア</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="d2c">D2C・EC</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="fintech">フィンテック</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="global">海外展開</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="funding">資金調達・投資</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="deeptech">ディープテック</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="social">ソーシャルビジネス</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="manufacturing">ものづくり</button>
+<button class="interest-chip" onclick="toggleInterest(this)" data-value="undecided">まだ決まっていない</button>
+</div>
+</div>
+<div style="display:flex;gap:10px">
+<button class="btn-secondary" style="flex:1" onclick="goTo('start')">← 戻る</button>
+<button class="btn-primary" style="flex:2" onclick="startSurvey()">診断を開始 →</button>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 4: サーベイ
+======================================================== -->
+<div id="screen-survey" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:20px 16px 60px">
+<div style="margin-bottom:20px">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+<span class="text-accent" style="font-size:0.85rem;font-weight:700" id="q-counter">Q1 / 40</span>
+<button style="background:none;border:none;color:var(--sub);font-size:0.78rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif" onclick="goSurveyBack()">← 前の問</button>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="survey-progress" style="width:0%"></div></div>
+</div>
+<div style="text-align:center;margin-bottom:20px"><span class="sec-chip" id="q-section">ビジョン力</span></div>
+<div class="gec-card" style="padding:20px;margin-bottom:16px">
+<div style="font-size:0.75rem;color:var(--sub);margin-bottom:10px" id="q-type-label">あなたの度合いを選んでください</div>
+<p style="font-weight:700;line-height:1.7;margin-bottom:20px;font-size:1rem" id="q-text">設問テキスト</p>
+<div id="answer-scale" class="hidden"><div style="display:flex;gap:6px">
+<button class="scale-btn" data-val="1" onclick="selectScale(this)"><div style="font-size:1.3rem;margin-bottom:4px">😞</div><div style="font-size:0.68rem">まったく<br>当てはまらない</div></button>
+<button class="scale-btn" data-val="2" onclick="selectScale(this)"><div style="font-size:1.3rem;margin-bottom:4px">🙁</div><div style="font-size:0.68rem">あまり<br>当てはまらない</div></button>
+<button class="scale-btn" data-val="3" onclick="selectScale(this)"><div style="font-size:1.3rem;margin-bottom:4px">😐</div><div style="font-size:0.68rem">どちらとも<br>いえない</div></button>
+<button class="scale-btn" data-val="4" onclick="selectScale(this)"><div style="font-size:1.3rem;margin-bottom:4px">😊</div><div style="font-size:0.68rem">やや<br>当てはまる</div></button>
+<button class="scale-btn" data-val="5" onclick="selectScale(this)"><div style="font-size:1.3rem;margin-bottom:4px">😄</div><div style="font-size:0.68rem">とても<br>当てはまる</div></button>
+</div></div>
+<div id="answer-choice" class="hidden" style="display:flex;flex-direction:column;gap:8px"></div>
+<div id="answer-text" class="hidden"><textarea class="rpg-textarea" id="free-text-input" placeholder="自由に入力してください（スキップ可）"></textarea></div>
+</div>
+<div style="display:flex;gap:10px">
+<button class="btn-secondary" style="flex:1" id="survey-back-btn" onclick="goSurveyBack()">← 前へ</button>
+<button class="btn-primary" style="flex:2" id="survey-next-btn" onclick="goSurveyNext()" disabled>次へ →</button>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 5: 診断中
+======================================================== -->
+<div id="screen-analyzing" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:60px 20px;text-align:center">
+<div style="display:flex;justify-content:center;margin-bottom:36px">
+<div style="position:relative;width:120px;height:120px">
+<div class="magic-circle" style="position:absolute;width:110px;height:110px;top:5px;left:5px"></div>
+<div class="magic-circle magic-circle-2" style="position:absolute;width:76px;height:76px;top:22px;left:22px"></div>
+<div style="position:absolute;top:20px;left:20px"><div class="loading-ring"></div></div>
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.4rem" id="analyzing-emoji">⚔️</div>
+</div>
+</div>
+<h2 style="font-size:1.2rem;font-weight:900;margin-bottom:10px">起業家タイプを解析中…</h2>
+<p class="text-accent pulse" style="font-size:0.88rem;margin-bottom:32px" id="analyzing-msg">ビジョン力を測定中…</p>
+<div class="gec-card" style="padding:20px;text-align:left;display:flex;flex-direction:column;gap:12px">
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">ビジョン力</span><span id="p-vision">-</span></div><div class="status-bar"><div class="status-fill" style="background:#60a5fa;width:0%;transition:width 1.5s ease" id="pb-vision"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">実行力</span><span id="p-action">-</span></div><div class="status-bar"><div class="status-fill" style="background:#f87171;width:0%;transition:width 1.5s ease" id="pb-action"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">共感力</span><span id="p-empathy">-</span></div><div class="status-bar"><div class="status-fill" style="background:#34d399;width:0%;transition:width 1.5s ease" id="pb-empathy"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">分析力</span><span id="p-analysis">-</span></div><div class="status-bar"><div class="status-fill" style="background:#818cf8;width:0%;transition:width 1.5s ease" id="pb-analysis"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">創造力</span><span id="p-creative">-</span></div><div class="status-bar"><div class="status-fill" style="background:#a78bfa;width:0%;transition:width 1.5s ease" id="pb-creative"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">挑戦力</span><span id="p-risk">-</span></div><div class="status-bar"><div class="status-fill" style="background:#fbbf24;width:0%;transition:width 1.5s ease" id="pb-risk"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">巻き込み力</span><span id="p-team">-</span></div><div class="status-bar"><div class="status-fill" style="background:#22d3ee;width:0%;transition:width 1.5s ease" id="pb-team"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:4px"><span style="color:var(--sub)">継続力</span><span id="p-persist">-</span></div><div class="status-bar"><div class="status-fill" style="background:#fb923c;width:0%;transition:width 1.5s ease" id="pb-persist"></div></div></div>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 6: キャラ出現
+======================================================== -->
+<div id="screen-reveal" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:40px 20px 60px;text-align:center">
+<div class="fade-in-up" style="margin-bottom:20px">
+<p style="font-size:0.85rem;color:var(--sub);margin-bottom:16px"><span id="reveal-nickname">???</span>さんの起業家キャラが現れました！</p>
+<div class="char-big char-reveal" style="margin-bottom:20px" id="reveal-char-emoji">⚔️</div>
+</div>
+<div class="gec-card night-panel" style="padding:28px;margin-bottom:20px">
+<div style="font-family:'Barlow',sans-serif;font-size:2.4rem;font-weight:800;color:#fff;letter-spacing:0.05em;margin-bottom:6px" id="reveal-char-name">勇者</div>
+<div class="sec-chip" style="margin-bottom:12px" id="reveal-char-type">ビジョン牽引型</div>
+<div style="font-size:0.9rem;color:var(--ink);font-style:italic;line-height:1.6" id="reveal-char-copy">「未来を掲げ、仲間を導く冒険の旗手」</div>
+</div>
+<div class="gec-card" style="padding:16px;margin-bottom:32px">
+<p style="font-size:0.72rem;color:var(--sub);margin-bottom:8px">サブキャラクター</p>
+<div style="display:flex;align-items:center;justify-content:center;gap:12px">
+<span style="font-size:2rem" id="reveal-sub-emoji">🧠</span>
+<div>
+<span style="font-weight:700" id="reveal-sub-name">軍師</span>
+<span style="font-size:0.75rem;color:var(--sub);margin-left:8px" id="reveal-sub-type">戦略分析型</span>
+</div>
+</div>
+<div id="reveal-hybrid-badge" class="hidden" style="margin-top:10px"><span style="font-size:0.75rem;background:#1d4ed8;color:#fff;padding:4px 14px;border-radius:20px;font-weight:700">✨ ハイブリッドタイプ</span></div>
+</div>
+<button class="btn-primary" style="width:100%" onclick="goTo('detail')">詳細を見る →</button>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 7: 診断結果詳細
+======================================================== -->
+<div id="screen-detail" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:24px 16px 60px">
+<div style="text-align:center;margin-bottom:20px">
+<div style="font-size:3rem;margin-bottom:8px" id="detail-emoji">⚔️</div>
+<h2 style="font-size:1.5rem;font-weight:900;color:var(--ink);margin-bottom:4px" id="detail-name">勇者</h2>
+<p style="font-size:0.82rem;color:var(--sub)" id="detail-type">ビジョン牽引型</p>
+<p style="font-size:0.88rem;color:var(--ink);margin-top:6px;font-style:italic" id="detail-copy">未来を掲げ、仲間を導く冒険の旗手</p>
+</div>
+<div class="gec-card" style="padding:16px;margin-bottom:16px;text-align:center">
+<img id="detail-portrait-img" class="hidden" style="width:100%;max-width:280px;border-radius:12px;margin:0 auto 10px;display:block" alt="ポートレート">
+<div id="detail-portrait-status" style="font-size:0.75rem;color:var(--sub);margin-bottom:10px"></div>
+<input type="text" id="detail-portrait-hint" class="rpg-input" style="margin-bottom:6px;font-size:0.85rem" placeholder="生成条件（任意）例：male, eyeglasses" maxlength="80">
+<p style="font-size:0.68rem;color:var(--sub);margin:0 0 10px;text-align:left">※ 英語の簡単な単語で入力してください（例：male, eyeglasses, short hair）</p>
+<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+<button id="detail-portrait-btn" class="btn-secondary" style="font-size:0.85rem" onclick="generateCharacterImage()">🎨 AIポートレートを生成</button>
+<button class="btn-secondary" style="font-size:0.85rem" onclick="document.getElementById('detail-portrait-upload').click()">📤 画像をアップロード</button>
+</div>
+<input type="file" id="detail-portrait-upload" accept="image/*" class="hidden" onchange="handlePortraitUpload(event)">
+</div>
+<div class="gec-card-blue" style="padding:12px;margin-bottom:16px;text-align:center">
+<span style="font-size:0.82rem;color:var(--accent)"><span id="detail-nickname">???</span>さんの診断結果</span>
+</div>
+<div class="gec-card" style="padding:20px;margin-bottom:12px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:14px">パラメータ</div>
+<div id="detail-status" style="display:flex;flex-direction:column;gap:10px"></div>
+</div>
+<div class="gec-card" style="padding:20px;margin-bottom:12px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px">強み</div>
+<ul id="detail-strengths" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"></ul>
+</div>
+<div class="gec-card" style="padding:20px;margin-bottom:12px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px">伸びしろ</div>
+<ul id="detail-weaknesses" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"></ul>
+</div>
+<div class="gec-card" style="padding:20px;margin-bottom:24px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px">相性の良い仲間</div>
+<div id="detail-compat" style="display:flex;gap:10px"></div>
+</div>
+<button class="btn-secondary" style="width:100%;margin-bottom:10px;font-size:0.88rem" onclick="goTo('reveal')">← キャラに戻る</button>
+<div style="display:flex;gap:10px">
+<button class="btn-primary" style="flex:1" onclick="goTo('share')">結果を共有 →</button>
+<button class="btn-primary" style="flex:1" onclick="goTo('room')">マイルームへ →</button>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 8: クエスト（マイルームから任意でアクセス）
+======================================================== -->
+<div id="screen-quest" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:32px 20px 60px">
+<div style="text-align:center;margin-bottom:28px">
+<div class="sec-chip" style="margin-bottom:14px">アクション</div>
+<h2 style="font-size:1.4rem;font-weight:900;margin-bottom:6px">クエスト</h2>
+<p style="font-size:0.82rem;color:var(--sub)"><span id="quest-char-name">???</span>への挑戦</p>
+</div>
+<div class="gec-card-blue" style="padding:24px;margin-bottom:16px">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+<span style="font-size:2rem" id="quest-emoji">⚔️</span>
+<div>
+<div style="font-size:0.65rem;font-weight:700;letter-spacing:0.15em;color:var(--accent)" id="quest-label">QUEST Lv.1</div>
+<div style="font-weight:700;font-size:0.95rem">次のレベルへの課題</div>
+</div>
+</div>
+<p style="line-height:1.75;font-size:0.93rem" id="quest-description">クエスト内容</p>
+</div>
+<div id="quest-hints-card" class="gec-card" style="padding:20px;margin-bottom:16px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px">攻略のヒント</div>
+<div id="quest-hints" style="display:flex;flex-direction:column;gap:8px;font-size:0.88rem;color:var(--sub)"></div>
+</div>
+
+<div id="quest-submit-card" class="gec-card hidden" style="padding:20px;margin-bottom:16px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px">達成状況を記入して申請</div>
+<textarea id="quest-achievement-input" class="rpg-input" style="min-height:90px;resize:vertical;font-family:'Noto Sans JP',sans-serif" placeholder="何をどう達成したか、具体的に書いてください" maxlength="1000"></textarea>
+<button class="btn-primary" style="width:100%;margin-top:12px" onclick="submitQuestClaim()">承認を申請する</button>
+<div id="quest-submit-msg" style="text-align:center;font-size:0.78rem;margin-top:8px"></div>
+</div>
+
+<div id="quest-pending-card" class="gec-card-blue hidden" style="padding:20px;margin-bottom:16px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:10px">承認待ち</div>
+<p style="font-size:0.85rem;line-height:1.7;white-space:pre-wrap;margin-bottom:12px" id="quest-pending-text"></p>
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;color:var(--accent)">
+<span id="quest-pending-progress">承認 0/1人</span>
+<span id="quest-pending-date"></span>
+</div>
+</div>
+
+<div style="display:flex;gap:10px">
+<button class="btn-secondary" style="flex:1;font-size:0.88rem" onclick="goTo('room')">← マイルーム</button>
+<button class="btn-primary" style="flex:2" onclick="goTo('share')">結果を共有 →</button>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 8b: 仲間のクエスト承認
+======================================================== -->
+<div id="screen-approve" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:32px 20px 60px">
+<div style="text-align:center;margin-bottom:24px">
+<div class="sec-chip" style="margin-bottom:14px">相互支援</div>
+<h2 style="font-size:1.4rem;font-weight:900;margin-bottom:6px">仲間のクエストを承認</h2>
+<p style="font-size:0.82rem;color:var(--sub)">達成報告に納得したら承認してあげましょう</p>
+</div>
+<div id="approve-list" style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px"></div>
+<button class="btn-secondary" style="width:100%" onclick="goTo('room')">← マイルーム</button>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 9: 共有
+======================================================== -->
+<div id="screen-share" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:24px 20px 60px">
+<div style="text-align:center;margin-bottom:20px">
+<div class="sec-chip" style="margin-bottom:12px">シェア</div>
+<h2 style="font-size:1.3rem;font-weight:900">結果を共有しよう</h2>
+</div>
+<div id="share-card" style="margin-bottom:16px;border-radius:16px;overflow:hidden;border:1.5px solid rgba(96,165,250,0.35)">
+<div style="padding:24px;background:linear-gradient(135deg,#06091a 0%,#0a1e3d 100%)">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:20px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;width:20px;height:20px"><span style="background:#fff;border-radius:1px;display:block"></span><span style="background:#fff;border-radius:1px;display:block"></span><span style="background:#fff;border-radius:1px;display:block"></span><span style="background:#fff;border-radius:1px;display:block"></span></div>
+<span style="font-family:'Barlow',sans-serif;font-weight:800;font-size:0.85rem;letter-spacing:0.12em;color:#60a5fa">FOUNDER QUEST</span>
+</div>
+<div style="text-align:center;margin-bottom:16px">
+<img id="share-portrait-img" class="hidden" style="width:100px;height:100px;object-fit:cover;border-radius:12px;margin:0 auto 6px;display:block" alt="AI生成ポートレート">
+<div style="font-size:3rem;margin-bottom:6px" id="share-emoji">⚔️</div>
+<div style="font-size:1.6rem;font-weight:900;margin-bottom:4px" id="share-char-name">勇者</div>
+<div style="font-size:0.75rem;color:rgba(255,255,255,0.5)" id="share-char-type">ビジョン牽引型</div>
+<div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-top:4px;font-style:italic" id="share-char-copy"></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px" id="share-params"></div>
+<div style="padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);margin-bottom:10px">
+<p style="font-size:0.68rem;font-weight:700;letter-spacing:0.1em;color:#60a5fa;margin-bottom:6px">強み</p>
+<div style="display:flex;flex-wrap:wrap;gap:5px" id="share-strengths"></div>
+</div>
+<div style="text-align:center"><span style="font-size:0.72rem;color:rgba(255,255,255,0.3)"><span id="share-nickname">???</span> の診断結果</span></div>
+</div>
+</div>
+<div class="gec-card" style="padding:14px;margin-bottom:14px">
+<p style="font-size:0.72rem;color:rgba(255,255,255,0.4);margin-bottom:6px">共有テキスト（タップでコピー）</p>
+<div style="font-size:0.88rem;line-height:1.7;white-space:pre-wrap" id="share-text-area"></div>
+</div>
+<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="copyShareText()">テキストをコピー</button>
+<div style="text-align:center;font-size:0.78rem;color:#176b45;margin-bottom:6px;display:none" id="copy-msg">✅ コピーしました！</div>
+<button class="btn-primary" style="width:100%;margin-bottom:6px" id="save-image-btn" onclick="saveOrShareCardImage()">カード画像を保存・シェア</button>
+<div style="text-align:center;font-size:0.78rem;margin-bottom:14px;display:none" id="image-msg"></div>
+<p style="font-size:0.72rem;color:var(--sub);text-align:center;margin-bottom:8px">SNSでシェア</p>
+<div style="display:flex;gap:10px;margin-bottom:20px">
+<button class="btn-secondary" style="flex:1;font-size:0.82rem" onclick="shareToX()">𝕏 X</button>
+<button class="btn-secondary" style="flex:1;font-size:0.82rem" onclick="shareToLine()">💬 LINE</button>
+<button class="btn-secondary" style="flex:1;font-size:0.82rem" onclick="shareToFacebook()">📘 Facebook</button>
+</div>
+<div style="display:flex;gap:10px">
+<button class="btn-secondary" style="flex:1;font-size:0.88rem" onclick="goTo('quest')">← クエスト</button>
+<button class="btn-primary" style="flex:2" onclick="goTo('room')">マイルームへ →</button>
+</div>
+</div>
+</div>
+
+<!-- ========================================================
+     SCREEN 10: マイルーム
+======================================================== -->
+<div id="screen-room" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:24px 20px 60px">
+<div style="display:flex;justify-content:flex-end;margin-bottom:10px" data-auth-slot></div>
+<div style="text-align:center;margin-bottom:20px">
+<div style="font-size:0.65rem;font-weight:700;letter-spacing:0.18em;color:var(--accent);margin-bottom:6px;text-transform:uppercase">MY ROOM</div>
+<h2 style="font-size:1.2rem;font-weight:900"><span id="room-nickname">???</span>の冒険の部屋</h2>
+<div id="room-id" style="font-size:0.62rem;color:var(--sub);font-family:monospace;margin-top:4px"></div>
+<div id="room-link-warning" style="margin-top:10px;display:flex;align-items:center;justify-content:center">
+<button style="background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#7a4f00;border-radius:20px;padding:5px 14px;font-size:0.72rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif" onclick="retryLinkAccount()">🔄 紐付けを更新</button>
+</div>
+</div>
+<div class="gec-card night-panel" style="padding:24px;margin-bottom:14px;text-align:center">
+<div class="float" style="cursor:pointer;margin-bottom:12px" onclick="showCharMessage()">
+<div style="font-size:5rem" id="room-char-emoji">⚔️</div>
+</div>
+<div id="room-message-bubble" class="speech-bubble" style="display:none;margin-bottom:12px">
+<p style="font-size:0.88rem;font-weight:700;color:var(--accent)" id="room-message-text">さあ、ビジョンを語ろう！</p>
+</div>
+<div style="display:flex;justify-content:center;gap:16px;font-size:0.72rem;color:var(--sub)">
+<span id="room-level">Lv.1</span><span id="room-title">冒険の始まりの勇者</span>
+</div>
+</div>
+<div class="gec-card-blue" style="padding:16px;margin-bottom:14px;text-align:center">
+<div style="font-size:1.4rem;font-weight:900;margin-bottom:4px" id="room-char-name">勇者</div>
+<div style="font-size:0.75rem;color:var(--accent)" id="room-char-type">ビジョン牽引型</div>
+</div>
+<div class="gec-card" style="padding:16px;margin-bottom:20px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:8px">現在のクエスト</div>
+<p style="font-size:0.88rem;line-height:1.7" id="room-quest-text">クエスト内容</p>
+<div id="room-quest-progress" style="margin-top:10px;font-size:0.72rem;color:var(--sub)"></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px">
+<button class="room-tile" onclick="goTo('detail')"><span class="room-tile-icon">📊</span><span class="room-tile-label">診断結果</span></button>
+<button class="room-tile" onclick="goTo('quest')"><span class="room-tile-icon">🎯</span><span class="room-tile-label">クエスト</span></button>
+<button class="room-tile" onclick="goTo('share')"><span class="room-tile-icon">📤</span><span class="room-tile-label">結果をシェア</span></button>
+<button id="room-mypage-btn" class="room-tile" onclick="openMyPage()"><span class="room-tile-icon">📘</span><span class="room-tile-label">マイページ<br>（公開リンク）</span></button>
+<button class="room-tile" onclick="window.location.href='members.html'"><span class="room-tile-icon">🗺️</span><span class="room-tile-label">メンバー一覧</span></button>
+<button class="room-tile" onclick="toggleStatusEditor()"><span class="room-tile-icon">✏️</span><span class="room-tile-label">現状を更新</span></button>
+<button class="room-tile" onclick="toggleDiagnosisHistory()"><span class="room-tile-icon">🕐</span><span class="room-tile-label">診断履歴</span></button>
+<button class="room-tile" onclick="window.location.href='index.html'"><span class="room-tile-icon">🏠</span><span class="room-tile-label">GECポータル<br>（イベント）</span></button>
+<button class="room-tile" id="room-approve-btn" style="grid-column:1 / span 2" onclick="goTo('approve')"><span class="room-tile-icon">🤝</span><span class="room-tile-label">仲間のクエストを承認</span></button>
+</div>
+
+<div id="room-history" class="gec-card hidden" style="padding:18px;margin-bottom:20px">
+<div style="font-size:0.72rem;font-weight:700;letter-spacing:0.1em;color:var(--accent);margin-bottom:12px">診断履歴</div>
+<div id="room-history-list" style="display:flex;flex-direction:column;gap:8px"></div>
+</div>
+
+<div id="room-status-editor" class="gec-card hidden" style="padding:18px;margin-bottom:20px">
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">Facebookリンク <span style="font-size:0.72rem;color:var(--sub);font-weight:400">（任意）</span></label>
+<input type="url" id="room-facebook-input" class="rpg-input" style="margin-bottom:6px;font-size:0.85rem" placeholder="https://www.facebook.com/your.profile" maxlength="200">
+<p style="font-size:0.68rem;color:var(--sub);margin:0 0 18px">GEC内での相互連絡のため、Facebookのプロフィールリンクの登録にご協力ください</p>
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">GLOBIS 校舎・入学年 <span style="font-size:0.72rem;color:var(--sub);font-weight:400">（任意・検索に使えます）</span></label>
+<div style="display:flex;gap:10px;margin-bottom:18px">
+<div style="flex:1">
+<input type="text" id="room-globis-campus-input" class="rpg-input" style="font-size:0.85rem" placeholder="例：東京校" maxlength="50">
+<p style="font-size:0.65rem;color:var(--sub);margin:4px 0 0">校舎</p>
+</div>
+<div style="flex:1">
+<input type="number" id="room-globis-year-input" class="rpg-input" style="font-size:0.85rem" placeholder="例：2024" inputmode="numeric">
+<p style="font-size:0.65rem;color:var(--sub);margin:4px 0 0">入学年</p>
+</div>
+</div>
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">起業経験</label>
+<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:18px" id="room-stage-options">
+<button class="radio-option" data-value="interested" onclick="selectRoomStage(this)">起業に興味がある</button>
+<button class="radio-option" data-value="preparing" onclick="selectRoomStage(this)">起業準備中</button>
+<button class="radio-option" data-value="side" onclick="selectRoomStage(this)">副業・個人活動をしている</button>
+<button class="radio-option" data-value="founded" onclick="selectRoomStage(this)">すでに起業している</button>
+<button class="radio-option" data-value="corporate" onclick="selectRoomStage(this)">新規事業に関わっている</button>
+</div>
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">関心テーマ（複数可）</label>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px" id="room-interest-chips">
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="education">教育</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="local">地域</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="tech">テクノロジー</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="health">医療・福祉</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="env">環境</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="community">コミュニティ</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="ent">エンタメ</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="food">食</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="work">働き方</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="saas">SaaS・ソフトウェア</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="d2c">D2C・EC</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="fintech">フィンテック</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="global">海外展開</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="funding">資金調達・投資</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="deeptech">ディープテック</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="social">ソーシャルビジネス</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="manufacturing">ものづくり</button>
+<button class="interest-chip" onclick="toggleRoomInterest(this)" data-value="undecided">まだ決まっていない</button>
+</div>
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">スキル・強み</label>
+<input type="text" id="room-skills-input" class="rpg-input" style="margin-bottom:18px;font-size:0.85rem" placeholder="例：Webマーケティング、資金調達の経験など" maxlength="200">
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">目標</label>
+<input type="text" id="room-goal-input" class="rpg-input" style="margin-bottom:18px;font-size:0.85rem" placeholder="例：半年以内に共同創業者を見つける" maxlength="200">
+<label style="display:block;font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:8px">詳細プロフィール</label>
+<textarea id="room-bio-input" class="rpg-input" style="margin-bottom:18px;font-size:0.85rem;resize:vertical;min-height:90px;font-family:'Noto Sans JP',sans-serif" placeholder="経歴、事業内容、これまでの取り組みなど、自由に記入してください" maxlength="1000"></textarea>
+<button class="btn-primary" style="width:100%" onclick="saveStatusUpdate()">保存する</button>
+<div id="room-status-msg" style="text-align:center;font-size:0.78rem;color:#176b45;margin-top:10px"></div>
+<label style="display:flex;align-items:flex-start;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:0.74rem;color:var(--sub);line-height:1.5;cursor:pointer">
+<input type="checkbox" id="room-reminder-checkbox" style="margin-top:2px" checked onchange="saveReminderPref(this)">
+<span>現状の更新が1年以上ない場合に、更新のお願いメールを受け取る（変更は即時反映されます）</span>
+</label>
+<div id="room-reminder-msg" style="font-size:0.7rem;margin-top:6px;min-height:1em"></div>
+</div>
+
+<div style="text-align:center">
+<button style="background:none;border:none;color:var(--sub);font-size:0.78rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif;text-decoration:underline" onclick="resetAndStart()">もう一度診断する</button>
+</div>
+</div>
+</div>
+
+<!-- ===== データ & ロジック ===== -->
+<script src="data/questions.js"></script>
+<script src="data/characters.js"></script>
+<script src="data/quests.js"></script>
+<script src="lib/diagnosis.js"></script>
+<!-- config.js はGit管理外（.gitignore）。config.example.js をコピーして値を設定してください -->
+<script src="config.js"></script>
+<script src="gec-app.js?v=20261217a"></script>
+</body>
+</html>

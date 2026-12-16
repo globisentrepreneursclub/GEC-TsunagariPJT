@@ -1,0 +1,81 @@
+/* Founder Quest（診断）。色・形・部品はポータル（site.css）に合わせる */
+:root{--sub:#5b5b58;--line:#dededb;--accent:#002c50}
+html,body{height:auto}
+body{min-height:100vh;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.screen{display:none}
+.screen.active{display:block}
+/* 濃紺の面：キャラが主役の場所。中の文字色の変数を入れ替える */
+#share-card{color:#fff}
+.night-panel{--raised:rgba(255,255,255,.08);--ink:#fff;--sub:#a4afc3;--accent:#9cc3ee;--line:rgba(255,255,255,.16);color:#fff;background:linear-gradient(150deg,#00001a 0%,#0b1a36 60%,#002c50 100%)!important;border:0!important}
+.quest-nav{display:flex;gap:4px}
+.quest-nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;font-weight:700;color:var(--ink);text-decoration:none}
+body.hide-portal-back .quest-nav{visibility:hidden}
+/* 入口の画面 */
+.q-hero{padding:56px 20px;text-align:center}
+.q-hero .eyebrow{color:var(--accent)}
+.q-hero h1{font-size:clamp(28px,7vw,48px);line-height:1.35;font-weight:900;margin:16px 0}
+.q-hero p{color:var(--sub);line-height:1.9;margin:0 auto 28px;max-width:34em}
+.q-hero .btn-primary{background:var(--sky);color:var(--night);min-width:min(100%,320px)}
+.q-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin-top:16px;font-size:13px;color:var(--sub)}
+.q-types{max-width:960px;margin:0 auto;padding:40px 16px 72px}
+.q-types h2{font-size:22px;margin:8px 0 20px}
+.q-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.q-type{background:var(--raised);border-radius:4px;padding:20px 12px;text-align:center}
+.q-type span{display:block;font-size:34px;margin-bottom:8px}
+.q-type strong{display:block;font-size:14px}
+.q-type small{color:var(--sub);font-size:12px}
+@media(min-width:720px){.q-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+/* カード */
+.gec-card{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,44,80,.06)}
+.gec-card-blue{background:var(--raised);border-left:4px solid var(--navy);border-radius:4px}
+/* ボタン */
+.btn-primary,.btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 20px;border-radius:4px;font-family:inherit;font-weight:700;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.btn-primary{background:var(--navy);color:#fff;border:1px solid var(--navy);font-size:15px}
+.btn-primary:hover{color:#fff;background:#00213c}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.btn-secondary{background:#fff;color:#120202;border:1px solid var(--charcoal);font-size:14px}
+.btn-secondary:hover{background:var(--raised)}
+.btn-secondary:disabled{opacity:.5;cursor:default}
+.room-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--raised);color:var(--ink);border:1px solid transparent;border-radius:6px;padding:18px 8px;font-family:inherit;font-weight:700;cursor:pointer;text-align:center}
+.room-tile:hover{border-color:var(--navy)}
+.room-tile-icon{font-size:1.7rem;line-height:1}
+.room-tile-label{font-size:.76rem;line-height:1.35}
+/* 進み具合 */
+.progress-bar{height:6px;background:var(--kv);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:var(--navy);transition:width .35s ease}
+.status-bar{height:8px;background:var(--kv);border-radius:4px;overflow:hidden}
+.status-fill{height:100%;border-radius:4px}
+/* 回答 */
+.scale-btn,.choice-btn,.radio-option,.interest-chip{background:#fff;color:var(--ink);border:1.5px solid #b9b9b6;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
+.scale-btn{flex:1;min-width:0;border-radius:6px;padding:12px 1px;text-align:center}
+.scale-btn div:last-child{font-size:.62rem!important;line-height:1.5}
+.choice-btn{display:block;width:100%;border-radius:6px;padding:14px 16px;text-align:left;font-size:.93rem;line-height:1.6}
+.radio-option{display:block;width:100%;border-radius:4px;padding:12px 14px;text-align:left;font-size:.9rem}
+.interest-chip{border-radius:9999px;padding:8px 15px;font-size:.82rem;min-height:40px}
+.scale-btn:hover,.choice-btn:hover,.radio-option:hover{border-color:var(--navy)}
+.scale-btn.selected,.choice-btn.selected,.radio-option.selected{border-color:var(--navy);background:#e6eef6;box-shadow:inset 0 0 0 1px var(--navy)}
+.interest-chip.selected{background:var(--navy);border-color:var(--navy);color:#fff}
+.rpg-input,.rpg-textarea{width:100%;background:#fff;border:1px solid var(--charcoal);border-radius:4px;color:#120202;font-family:inherit;font-size:16px;padding:12px 14px}
+.rpg-textarea{min-height:100px;resize:vertical}
+/* 動き */
+@keyframes charReveal{0%{opacity:0;transform:scale(.5) translateY(30px)}60%{transform:scale(1.1) translateY(-5px)}100%{opacity:1;transform:none}}
+.char-reveal{animation:charReveal 1s cubic-bezier(.175,.885,.32,1.275) forwards}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.fade-in-up{animation:fadeInUp .6s ease forwards}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-ring{width:80px;height:80px;border:4px solid var(--kv);border-top-color:var(--navy);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes pulse2{50%{opacity:.4}}
+.pulse{animation:pulse2 1.5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+.float{animation:float 3s ease-in-out infinite}
+.magic-circle{position:absolute;border-radius:50%;border:2px solid rgba(0,44,80,.2);animation:spin 4s linear infinite}
+.magic-circle-2{border-color:rgba(101,157,216,.35);animation:spin 3s linear infinite reverse}
+.speech-bubble{position:relative;background:rgba(101,157,216,.18);border:1.5px solid var(--sky);border-radius:8px;padding:11px 15px}
+.char-big{font-size:7rem;line-height:1}
+.sec-chip{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.1em;color:#fff;background:var(--navy);border-radius:9999px;padding:4px 14px}
+.night-panel .sec-chip{background:var(--sky);color:var(--night)}
+.text-accent{color:var(--accent)}
+.gec-divider{height:1px;background:var(--line);margin:16px 0}
+.stat-label{font-size:.7rem;font-weight:700;letter-spacing:.08em;color:var(--sub)}
+@media(prefers-reduced-motion:reduce){.float,.pulse,.char-reveal,.fade-in-up{animation:none}}
+@media(max-width:480px){.char-big{font-size:5.5rem}}
