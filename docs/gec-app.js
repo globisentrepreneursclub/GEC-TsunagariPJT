@@ -802,26 +802,28 @@ async function submitQuestClaim() {
   const text = input.value.trim();
   const msg = document.getElementById('quest-submit-msg');
   if (!text) {
-    msg.style.color = '#f87171';
+    msg.style.color = '#b3261e';
     msg.textContent = '達成状況を記入してください';
     return;
   }
-  msg.style.color = '#93c5fd';
+  msg.style.color = '#002c50';
   msg.textContent = '申請中...';
   try {
     const { error } = await supabaseClient.rpc('submit_level_claim', { p_achievement_text: text });
     if (error) {
       console.error('submit_level_claim error:', error);
-      msg.style.color = '#f87171';
+      msg.style.color = '#b3261e';
       msg.textContent = error.message === 'claim already pending' ? '既に申請中のクエストがあります' : '⚠️ 申請に失敗しました';
       return;
     }
-    msg.style.color = '#34d399';
-    msg.textContent = '✅ 申請しました';
+    msg.style.color = '#176b45';
+    msg.textContent = '';
     await renderQuest();
+    // 申請欄は隠れるので、「承認待ち」の欄に知らせを出す
+    document.getElementById('quest-sent-msg').classList.remove('hidden');
   } catch (e) {
     console.error('submitQuestClaim failed:', e);
-    msg.style.color = '#f87171';
+    msg.style.color = '#b3261e';
     msg.textContent = '⚠️ 申請に失敗しました';
   }
 }
@@ -1164,18 +1166,18 @@ async function loadReminderPref() {
 async function saveReminderPref(cb) {
   const msg = document.getElementById('room-reminder-msg');
   const wantsMail = cb.checked;
-  msg.style.color = '#93c5fd';
+  msg.style.color = '#002c50';
   msg.textContent = '保存中...';
   try {
     const { error } = await supabaseClient.rpc('set_reminder_opt_out', { p_opt_out: !wantsMail });
     if (error) throw error;
-    msg.style.color = '#34d399';
+    msg.style.color = '#176b45';
     msg.textContent = wantsMail ? '✅ お願いメールを受け取る設定にしました' : '✅ お願いメールを停止しました';
     setTimeout(() => { msg.textContent = ''; }, 2500);
   } catch (e) {
     console.error('saveReminderPref failed:', e);
     cb.checked = !wantsMail; // 保存できていないので表示を元に戻す
-    msg.style.color = '#f87171';
+    msg.style.color = '#b3261e';
     msg.textContent = '⚠️ 設定を保存できませんでした';
   }
 }
@@ -1192,7 +1194,7 @@ async function toggleStatusEditor() {
 
   loadReminderPref();
   const msg = document.getElementById('room-status-msg');
-  msg.style.color = '#93c5fd';
+  msg.style.color = '#002c50';
   msg.textContent = '読み込み中...';
   try {
     const { data, error } = await supabaseClient.rpc('get_my_status');
@@ -1242,7 +1244,7 @@ function toggleRoomInterest(btn) {
 async function saveStatusUpdate() {
   if (!currentUser) return;
   const msg = document.getElementById('room-status-msg');
-  msg.style.color = '#93c5fd';
+  msg.style.color = '#002c50';
   msg.textContent = '保存中...';
   const facebookUrl = document.getElementById('room-facebook-input').value.trim();
   const skills = document.getElementById('room-skills-input').value.trim();
@@ -1261,16 +1263,16 @@ async function saveStatusUpdate() {
       p_globis_campus: globisCampusVal || null,
       p_globis_enrollment_year: globisYearVal ? parseInt(globisYearVal, 10) : null
     });
-    if (error) { console.error('update_my_status error:', error); msg.style.color = '#f87171'; msg.textContent = '⚠️ 保存に失敗しました'; return; }
+    if (error) { console.error('update_my_status error:', error); msg.style.color = '#b3261e'; msg.textContent = '⚠️ 保存に失敗しました'; return; }
     S.stage = roomStatusState.stage;
     S.interests = roomStatusState.interests.slice();
     saveState();
-    msg.style.color = '#34d399';
+    msg.style.color = '#176b45';
     msg.textContent = '✅ 更新しました';
     setTimeout(() => { msg.textContent = ''; }, 2500);
   } catch (e) {
     console.error('saveStatusUpdate failed:', e);
-    msg.style.color = '#f87171';
+    msg.style.color = '#b3261e';
     msg.textContent = '⚠️ 保存に失敗しました';
   }
 }
