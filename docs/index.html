@@ -214,8 +214,13 @@ section{scroll-margin-top:72px}
 }
 @media (prefers-reduced-motion:no-preference){.btn,.mem,.nav-pc a{transition:background-color .15s,color .15s}}
 </style>
+<style>
+/* 承認されるまで、イベントとメンバーの欄は出さない（データもデータベースが返さない） */
+.gated #events,.gated .stats,.gated .members,.gated #pr,.gated .hero-cta a[href="#events"],.gated a[href="#events"],.gated a[href="members.html"]{display:none!important}
+#gate-note{margin:0;font-weight:700;line-height:1.8;flex-basis:100%}
+</style>
 </head>
-<body>
+<body class="gated">
 
 <header class="site-header">
   <div class="container">
@@ -254,6 +259,7 @@ section{scroll-margin-top:72px}
       </div>
       <div class="doors" aria-hidden="true"><div></div><div class="ajar"></div><div></div><div></div><div></div><div></div><div></div></div>
       <div class="hero-cta">
+        <p id="gate-note">イベントやメンバーは、管理者が承認したアカウントだけが見られます。ログインして起業家タイプ診断とマイルームの入力を済ませ、承認をお待ちください。</p>
         <button type="button" id="hero-login" class="btn btn-primary">Googleでログイン</button>
         <a id="hero-quest" class="btn btn-primary hidden" href="quest.html">起業家タイプ診断をはじめる</a>
         <a class="btn btn-outline" href="#events">これからのイベント<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
@@ -432,7 +438,6 @@ function card(e,{isPast=false}={}){
   return `<article class="ev${isPast?' past':' thumb'}${why.length?' match':''}">
     ${isPast?`<div class="ev-date" aria-label="${esc(s.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}))}"><b>${s.getMonth()+1}/${s.getDate()}</b><span>${WEEK[s.getDay()]}</span></div>`:cover(e,s)}
     <div class="ev-body">
-      ${e.members_only?'<span class="badge">会員限定</span>':''}
       ${why.length?`<span class="badge">あなたにおすすめ：${esc(why.slice(0,2).join('・'))}</span>`:''}
       <strong><a href="event.html?id=${encodeURIComponent(e.id)}" style="color:inherit">${esc(e.title)}</a></strong>
       <span class="ev-meta">${ICON_CLOCK}${esc((isPast?'':longDate+' ')+time)}</span>
@@ -534,6 +539,19 @@ if(typeof CHARACTERS!=='undefined'){
     // 診断済みの人には、診断ではなくマイルームを案内する
     if(myStatus){$('hero-quest').textContent='マイルームを開く';$('hero-quest').href='quest.html?openRoom=1'}
   }
+
+  // 承認されていない人には、ここから先を読み込まない
+  let approved=false;
+  if(session){try{approved=(await sb.rpc('is_member')).data===true}catch(_){}}
+  if(!approved){
+    if(session){
+      $('gate-note').textContent=myStatus
+        ?'管理者の承認待ちです。承認されると、イベントやメンバーが見られるようになります。マイルームで情報を入力してお待ちください。'
+        :'ログインできました。次に起業家タイプ診断を受けて、マイルームを作ってください。その後、管理者の承認をお待ちください。';
+    }
+    return;
+  }
+  document.body.classList.remove('gated');$('gate-note').remove();
 
   // イベント
   const EV_COLS='id,title,starts_at,ends_at,location,description,apply_url,info_url,tags';

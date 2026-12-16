@@ -209,11 +209,42 @@ async function touchLastActive() {
   }
 }
 
+// 管理者の承認を受けたか。実際の制限はデータベース側にあり、ここは画面の出し分けだけ
+let approved = false;
+async function refreshApproval() {
+  approved = false;
+  if (supabaseClient && currentUser) {
+    try { approved = (await supabaseClient.rpc('is_member')).data === true; }
+    catch (e) { console.error('is_member failed:', e); }
+  }
+  document.body.classList.toggle('not-approved', !approved);
+  document.getElementById('room-pending')?.classList.toggle('hidden', approved);
+}
+
+async function deleteMyAccount() {
+  if (!currentUser) return;
+  if (!confirm('アカウントを削除しますか？\n\n診断結果、プロフィール、Lvとクエストの記録がすべて消えます。元に戻せません。')) return;
+  const { error } = await supabaseClient.rpc('delete_my_account');
+  if (error) {
+    alert(error.message.includes('admin')
+      ? '管理者のアカウントは削除できません。先に、ほかの管理者に管理者から外してもらってください。'
+      : '削除できませんでした。時間をおいて、もう一度お試しください。');
+    return;
+  }
+  // この端末に残っている診断の記録も消す
+  Object.keys(localStorage).filter(k => k.startsWith('fq_')).forEach(k => localStorage.removeItem(k));
+  sessionStorage.clear();
+  await supabaseClient.auth.signOut({ scope: 'local' });
+  alert('アカウントを削除しました。');
+  window.location.href = 'index.html';
+}
+
 async function initAuth() {
   if (!supabaseClient) return;
   const { data: { session } } = await supabaseClient.auth.getSession();
   currentUser = session ? session.user : null;
   renderAuthUI();
+  await refreshApproval();
   if (currentUser) { await claimAnonymousHistory(); await resolveMyProfileId(); touchLastActive(); }
 
   supabaseClient.auth.onAuthStateChange(async (event, session) => {
@@ -293,6 +324,11 @@ document.addEventListener('click', e => {
 function goTo(id) {
   // マイルーム/承認画面はアカウントに紐づく画面のため、未ログインなら必ずログインへ誘導する
   if ((id === 'room' || id === 'approve') && !currentUser) { requireLoginThenGoTo(id); return; }
+  if (currentUser && !approved && ['quest', 'share', 'approve'].includes(id)) {
+    alert('管理者の承認後に使えます。');
+    if (!document.getElementById('screen-room').classList.contains('active')) goTo('room');
+    return;
+  }
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const t = document.getElementById('screen-' + id);
   if (!t) return;
@@ -1059,6 +1095,10 @@ async function renderRoom() {
 
   const mypageBtn = document.getElementById('room-mypage-btn');
   if (mypageBtn) mypageBtn.style.opacity = S.profileId ? '1' : '0.5';
+
+  await refreshApproval();
+  // 承認待ちの間は、情報の入力欄を最初から開いておく
+  if (currentUser && !approved && document.getElementById('room-status-editor').classList.contains('hidden')) toggleStatusEditor();
 
   const info = await fetchMyLevelInfo();
   const level = info ? info.level : 1;

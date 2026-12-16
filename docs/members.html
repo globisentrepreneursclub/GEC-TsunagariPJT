@@ -222,6 +222,7 @@ function render(){
   const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   const session=await applyLoginState(sb);
   loggedIn=!!session;
+  if(!await isApproved(sb,session)){$('grid').innerHTML=gateHtml(session);$('count-sp').textContent=$('count-pc').textContent=0;return}
   const {data,error}=await sb.from('public_profiles').select('*').order('created_at',{ascending:false}).limit(300);
   if(error){$('grid').innerHTML='<div class="empty">メンバーを読み込めませんでした。</div>';return}
   // 同じアカウントで再診断すると行が増えるので、user_idごとに最新だけ残す。匿名行は名寄せできないので残す。

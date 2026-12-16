@@ -38,7 +38,11 @@ article h1{font-size:clamp(24px,5vw,36px);line-height:1.45}
   if(!/^[0-9a-f-]{36}$/i.test(id))return fail('ページのURLが正しくありません。');
   const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   const {data:e,error}=await sb.from('events').select('*').eq('id',id).maybeSingle();
-  if(error||!e)return fail('このイベントは見つかりませんでした。会員限定の場合は、ポータルでログインしてから開いてください。');
+  if(error||!e){
+    const session=await applyLoginState(sb);
+    if(!await isApproved(sb,session)){page.innerHTML=gateHtml(session);return}
+    return fail('このイベントは見つかりませんでした。');
+  }
   const s=new Date(e.starts_at), past=new Date(e.ends_at||e.starts_at)<Date.now();
   document.title=`${e.title} | GEC ポータル`;
   const when=s.toLocaleString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
@@ -54,7 +58,6 @@ article h1{font-size:clamp(24px,5vw,36px);line-height:1.45}
   const apply=safeUrl(e.apply_url), info=safeUrl(e.info_url);
   page.innerHTML=`
     <p class="eyebrow">${past?'EVENT REPORT':'EVENT'}</p>
-    ${e.members_only?'<span class="badge">会員限定</span>':''}
     <h1>${esc(e.title)}</h1>
     <p class="meta">${esc(when)}${e.location?'<br>'+esc(e.location):''}</p>
     ${img&&!urls.length?`<img class="lead-img" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}

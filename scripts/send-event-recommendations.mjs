@@ -58,7 +58,9 @@ export async function run({ env, fetchImpl = fetch, log = console.log }) {
     from auth.users u
     join public.user_progress up on up.user_id = u.id and up.event_mail_opt_in
     join lateral (select nickname, stage, interests from public.diagnosis_results x where x.user_id = u.id order by created_at desc limit 1) d on true
-    where u.email is not null`);
+    where u.email is not null
+      and (exists (select 1 from public.gec_members g where g.user_id = u.id)
+        or exists (select 1 from public.admin_users a where lower(a.email) = lower(u.email)))`);
   const events = await query(`select id, title, starts_at, location, description, apply_url, tags, members_only
     from public.events where is_published and starts_at > now()`);
   const sent = new Set((await query('select user_id, event_id from public.event_mail_log')).map(r => `${r.user_id}:${r.event_id}`));

@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <link rel="stylesheet" href="assets/site.css">
 <link rel="stylesheet" href="assets/quest.css?v=2">
+<style>.not-approved .needs-approval{display:none!important}</style>
 </head>
 <body>
 
@@ -400,6 +401,7 @@
 <div style="font-size:0.65rem;font-weight:700;letter-spacing:0.18em;color:var(--accent);margin-bottom:6px;text-transform:uppercase">MY ROOM</div>
 <h2 style="font-size:1.2rem;font-weight:900"><span id="room-nickname">???</span>の冒険の部屋</h2>
 <div id="room-id" style="font-size:0.62rem;color:var(--sub);font-family:monospace;margin-top:4px"></div>
+<p id="room-pending" class="hidden" role="status" style="margin:12px 0 0;padding:12px 14px;border:1px solid #b88a1e;border-radius:6px;background:#fdf5e1;color:#5c3a00;font-size:0.85rem;font-weight:700;line-height:1.7;text-align:left">管理者の承認待ちです。下の「現状を更新」から情報を入力して、お待ちください。承認されると、すべての機能が使えるようになります。</p>
 <div id="room-link-warning" style="margin-top:10px;display:flex;align-items:center;justify-content:center">
 <button style="background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:#7a4f00;border-radius:20px;padding:5px 14px;font-size:0.72rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif" onclick="retryLinkAccount()">🔄 紐付けを更新</button>
 </div>
@@ -426,14 +428,14 @@
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px">
 <button class="room-tile" onclick="goTo('detail')"><span class="room-tile-icon">📊</span><span class="room-tile-label">診断結果</span></button>
-<button class="room-tile" onclick="goTo('quest')"><span class="room-tile-icon">🎯</span><span class="room-tile-label">クエスト</span></button>
-<button class="room-tile" onclick="goTo('share')"><span class="room-tile-icon">📤</span><span class="room-tile-label">結果をシェア</span></button>
-<button id="room-mypage-btn" class="room-tile" onclick="openMyPage()"><span class="room-tile-icon">📘</span><span class="room-tile-label">マイページ<br>（公開リンク）</span></button>
-<button class="room-tile" onclick="window.location.href='members.html'"><span class="room-tile-icon">🗺️</span><span class="room-tile-label">メンバー一覧</span></button>
+<button class="room-tile needs-approval" onclick="goTo('quest')"><span class="room-tile-icon">🎯</span><span class="room-tile-label">クエスト</span></button>
+<button class="room-tile needs-approval" onclick="goTo('share')"><span class="room-tile-icon">📤</span><span class="room-tile-label">結果をシェア</span></button>
+<button id="room-mypage-btn" class="room-tile needs-approval" onclick="openMyPage()"><span class="room-tile-icon">📘</span><span class="room-tile-label">マイページ<br>（公開リンク）</span></button>
+<button class="room-tile needs-approval" onclick="window.location.href='members.html'"><span class="room-tile-icon">🗺️</span><span class="room-tile-label">メンバー一覧</span></button>
 <button class="room-tile" onclick="toggleStatusEditor()"><span class="room-tile-icon">✏️</span><span class="room-tile-label">現状を更新</span></button>
 <button class="room-tile" onclick="toggleDiagnosisHistory()"><span class="room-tile-icon">🕐</span><span class="room-tile-label">診断履歴</span></button>
 <button class="room-tile" onclick="window.location.href='index.html'"><span class="room-tile-icon">🏠</span><span class="room-tile-label">GECポータル<br>（イベント）</span></button>
-<button class="room-tile" id="room-approve-btn" style="grid-column:1 / span 2" onclick="goTo('approve')"><span class="room-tile-icon">🤝</span><span class="room-tile-label">仲間のクエストを承認</span></button>
+<button class="room-tile needs-approval" id="room-approve-btn" style="grid-column:1 / span 2" onclick="goTo('approve')"><span class="room-tile-icon">🤝</span><span class="room-tile-label">仲間のクエストを承認</span></button>
 </div>
 
 <div id="room-history" class="gec-card hidden" style="padding:18px;margin-bottom:20px">
@@ -502,6 +504,9 @@
 
 <div style="text-align:center">
 <button style="background:none;border:none;color:var(--sub);font-size:0.78rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif;text-decoration:underline" onclick="resetAndStart()">もう一度診断する</button>
+<div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line)">
+<button type="button" style="background:none;border:1px solid #b3261e;color:#b3261e;border-radius:6px;padding:8px 16px;font-size:0.78rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif" onclick="deleteMyAccount()">アカウントを削除する</button>
+</div>
 </div>
 </div>
 </div>
@@ -513,6 +518,6 @@
 <script src="lib/diagnosis.js"></script>
 <!-- config.js はGit管理外（.gitignore）。config.example.js をコピーして値を設定してください -->
 <script src="config.js"></script>
-<script src="gec-app.js?v=20261217c"></script>
+<script src="gec-app.js?v=20261217d"></script>
 </body>
 </html>

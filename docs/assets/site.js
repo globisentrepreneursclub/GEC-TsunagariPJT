@@ -38,3 +38,14 @@ async function applyLoginState(sb){
 function setHeaderInitial(name){const el=document.getElementById('head-avatar-initial');if(el&&name)el.textContent=name.slice(0,1)}
 
 initSiteHeader();
+
+// 管理者の承認を受けたアカウントか。イベントやメンバーは、承認されていないとデータベースが返さない。
+async function isApproved(sb,session){
+  if(!session)return false;
+  try{const {data}=await sb.rpc('is_member');return data===true}catch(_){return false}
+}
+function gateHtml(session){
+  return `<div class="empty" style="grid-column:1/-1">${session
+    ?'管理者の承認後に見られるようになります。<br><a href="quest.html?openRoom=1">マイルームで情報を入力して、お待ちください</a>'
+    :'承認されたメンバーだけが見られます。<br><a href="index.html">ポータルでログインしてください</a>'}</div>`;
+}

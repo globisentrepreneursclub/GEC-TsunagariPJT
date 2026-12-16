@@ -244,7 +244,10 @@ function setupShare(name,charName){
   const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   const session=await applyLoginState(sb);
   const {data:m,error}=await sb.from('public_profiles').select('*').eq('id',id).maybeSingle();
-  if(error||!m)return fail('このプロフィールは見つかりませんでした。');
+  if(error||!m){
+    if(!await isApproved(sb,session)){$('status').innerHTML=gateHtml(session);return}
+    return fail('このプロフィールは見つかりませんでした。');
+  }
 
   const isOwner=!!(session&&m.user_id&&session.user.id===m.user_id);
   if(isOwner)setHeaderInitial(m.nickname);
