@@ -33,3 +33,5 @@ jobs:
           run "select column_name, data_type, is_nullable, column_default is not null as has_default from information_schema.columns where table_schema='public' and table_name='diagnosis_results' order by ordinal_position"
           echo "== checks"
           run "select conname, pg_get_constraintdef(oid) as def from pg_constraint where conrelid='public.diagnosis_results'::regclass"
+          echo "== privileges"
+          run "select grantee, privilege_type, string_agg(column_name, ',' order by column_name) as cols from information_schema.column_privileges where table_schema='public' and table_name='diagnosis_results' and grantee in ('anon','authenticated') and privilege_type in ('SELECT','UPDATE') group by 1,2 order by 1,2"
