@@ -79,3 +79,46 @@ body.hide-portal-back .quest-nav{visibility:hidden}
 .stat-label{font-size:.7rem;font-weight:700;letter-spacing:.08em;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){.float,.pulse,.char-reveal,.fade-in-up{animation:none}}
 @media(max-width:480px){.char-big{font-size:5.5rem}}
+
+/* ===== タブレット・PC。スマホは1列のまま。画面ごとの幅は quest.html の max-width:440px を上書きする ===== */
+@media (min-width:720px){
+  #screen-start>div,#screen-profile>div,#screen-survey>div,#screen-quest>div,#screen-approve>div{max-width:720px!important}
+  #screen-reveal>div,#screen-analyzing>div{max-width:620px!important}
+  #screen-detail>div,#screen-share>div,#screen-room>div{max-width:720px!important}
+  .screen>div:not(.q-hero){padding-top:40px!important}
+  .q-hero{padding:88px 20px}
+  #screen-start .gec-card>div:last-child{display:grid!important;grid-template-columns:1fr 1fr;gap:18px 24px!important}
+  #stage-options{display:grid!important;grid-template-columns:1fr 1fr}
+  .scale-btn{padding:18px 6px}
+  .scale-btn div:last-child{font-size:.75rem!important}
+  .scale-btn div:first-child{font-size:1.8rem!important}
+  #q-text{font-size:1.2rem!important}
+  #room-stage-options{display:grid!important;grid-template-columns:1fr 1fr}
+}
+@media (min-width:960px){
+  /* 結果の詳細：2列 */
+  #screen-detail>div{max-width:1040px!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}
+  #screen-detail>div>*{grid-column:1 / -1}
+  #screen-detail>div>:nth-child(2){grid-column:1;grid-row:3}
+  #screen-detail>div>:nth-child(3){grid-row:2}
+  #screen-detail>div>:nth-child(4){grid-column:2;grid-row:3}
+  #screen-detail>div>:nth-child(5){grid-column:1}
+  #screen-detail>div>:nth-child(6){grid-column:2}
+  #screen-detail>div>:nth-child(5),#screen-detail>div>:nth-child(6){align-self:stretch}
+  #screen-detail>div>:nth-child(n+8){width:100%;max-width:520px;justify-self:center}
+  /* 共有：左にカード、右に操作 */
+  #screen-share>div{max-width:960px!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-content:start;align-items:start}
+  #screen-share>div>*{grid-column:2}
+  #screen-share>div>:first-child{grid-column:1 / -1}
+  #screen-share>div>:nth-child(2){grid-column:1;grid-row:2 / span 12}
+  /* マイルーム：左にキャラ、右にメニューと編集 */
+  #screen-room>div{max-width:1040px!important;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:24px;align-content:start;align-items:start}
+  #screen-room>div>:nth-child(1),#screen-room>div>:nth-child(2),#screen-room>div>:last-child{grid-column:1 / -1}
+  #screen-room>div>:nth-child(3){grid-column:1;grid-row:3}
+  #screen-room>div>:nth-child(4){grid-column:1;grid-row:4}
+  #screen-room>div>:nth-child(5){grid-column:1;grid-row:5}
+  #screen-room>div>:nth-child(6){grid-column:2;grid-row:3 / span 3;grid-template-columns:repeat(3,1fr)!important}
+  #screen-room>div>:nth-child(7){grid-column:2;grid-row:6}
+  #screen-room>div>:nth-child(8){grid-column:2;grid-row:7}
+  #room-approve-btn{grid-column:auto!important}
+}
