@@ -1,0 +1,35 @@
+name: Check Diagnosis Counts
+
+# 診断データが画面に出ない原因を調べる（手動実行）。件数と仕組みだけを出し、名前や回答は出さない。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: rxfywgedrrtukdhdguxu
+    steps:
+      - name: Counts
+        run: |
+          run() {
+            jq -n --arg q "$1" '{query: $q}' | curl -sS --fail-with-body \
+              -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -c '.[]'
+          }
+          echo "== rows"
+          run "select count(*) as total, count(*) filter (where user_id is null) as anonymous, count(distinct user_id) as users, count(distinct device_id) as devices, count(*) filter (where user_id is null and device_id in (select device_id from public.diagnosis_results where user_id is not null)) as anon_same_device_as_user from public.diagnosis_results"
+          echo "== accounts"
+          run "select count(*) as accounts, count(*) filter (where not exists (select 1 from public.diagnosis_results d where d.user_id = u.id)) as accounts_without_result, count(*) filter (where u.created_at > now() - interval '30 days' and not exists (select 1 from public.diagnosis_results d where d.user_id = u.id)) as recent_without_result from auth.users u"
+          echo "== by month"
+          run "select to_char(created_at at time zone 'Asia/Tokyo','YYYY-MM') as m, count(*) as n, count(*) filter (where user_id is null) as anonymous from public.diagnosis_results group by 1 order by 1"
+          echo "== view"
+          run "select pg_get_viewdef('public.public_profiles'::regclass, true) as def"
+          echo "== policies"
+          run "select policyname, cmd, roles::text, qual, with_check from pg_policies where tablename = 'diagnosis_results'"
+          echo "== columns required"
+          run "select column_name, data_type, is_nullable, column_default is not null as has_default from information_schema.columns where table_schema='public' and table_name='diagnosis_results' order by ordinal_position"
+          echo "== checks"
+          run "select conname, pg_get_constraintdef(oid) as def from pg_constraint where conrelid='public.diagnosis_results'::regclass"
