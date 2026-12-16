@@ -81,9 +81,10 @@
 
   <section class="mb-8 border border-[#2a2d38] rounded-xl p-4">
     <h2 class="font-bold mb-1">👤 会員とアカウント</h2>
-    <p class="text-xs text-gray-400 mb-2">「会員」に印を付けた人だけに、会員限定のイベントが見えます。ログインなしの診断は、下の一覧の「アカウント」欄で紐づけできます。</p>
+    <p class="text-xs text-gray-400 mb-2">「会員」に印を付けた人だけに、会員限定のイベントが見えます。ログインなしの診断は、下の一覧の「アカウント」欄にメールアドレスを入れると紐づけできます。</p>
     <button type="button" onclick="approveAll()" class="text-xs border border-yellow-400/60 text-yellow-300 rounded px-2 py-1 mb-2">全員を会員にする</button>
     <div id="acc-list" class="text-sm"></div>
+    <datalist id="acc-emails"></datalist>
   </section>
 
   <section class="mb-8 border border-[#2a2d38] rounded-xl p-4">
@@ -496,10 +497,14 @@ async function deleteEvent(id) {
 
 // ===== 会員とアカウント =====
 let allAccounts = [];
+let emailLinks = new Map();
 async function loadAccounts() {
   const { data, error } = await sbClient.rpc('admin_list_accounts');
   if (error) { $('acc-list').textContent = '⚠️ ' + error.message; return; }
   allAccounts = data || [];
+  const links = await sbClient.rpc('admin_list_email_links');
+  emailLinks = new Map((links.data || []).map(l => [l.diagnosis_id, l.email]));
+  $('acc-emails').innerHTML = allAccounts.map(a => `<option value="${esc(a.email)}">${esc(a.nickname || '')}</option>`).join('');
   $('acc-list').innerHTML = allAccounts.map(a => `<label class="flex flex-wrap items-center gap-2 border-t border-[#2a2d38] py-1.5">
     <input type="checkbox" ${a.is_member ? 'checked' : ''} onchange="setMember('${esc(a.user_id)}', this.checked)"> <span>会員</span>
     <span class="font-bold">${esc(a.nickname || '（診断なし）')}</span><span class="text-gray-400">${esc(a.email)}</span></label>`).join('')
@@ -521,18 +526,24 @@ async function approveAll() {
   loadAccounts();
 }
 function accountSelect(r) {
-  return `<select onchange="linkDiagnosis('${esc(r.id)}', this)" class="bg-[#0f1117] border border-[#2a2d38] rounded px-1 py-1 text-xs" aria-label="紐づけるアカウント">
-    <option value="">未登録</option>${allAccounts.map(a => `<option value="${esc(a.user_id)}" ${a.user_id === r.user_id ? 'selected' : ''}>${esc(a.email)}</option>`).join('')}</select>`;
+  const acc = allAccounts.find(a => a.user_id === r.user_id);
+  const reserved = emailLinks.get(r.id);
+  return `<input type="email" list="acc-emails" value="${esc(acc ? acc.email : reserved || '')}" placeholder="メールアドレス" aria-label="紐づけるアカウントのメールアドレス"
+    onchange="linkDiagnosis('${esc(r.id)}', this)" class="w-56 bg-[#0f1117] border border-[#2a2d38] rounded px-1.5 py-1 text-xs">
+    ${!acc && reserved ? '<div class="text-[10px] text-yellow-300 mt-0.5">予約中（本人の初回ログインで紐づきます）</div>' : ''}`;
 }
-async function linkDiagnosis(id, sel) {
+async function linkDiagnosis(id, input) {
   const row = allRows.find(r => r.id === id); if (!row) return;
-  const acc = allAccounts.find(a => a.user_id === sel.value);
-  const msg = acc ? `「${row.nickname || '(無名)'}」の診断を ${acc.email} に紐づけます。` : `「${row.nickname || '(無名)'}」の紐づけを外します。`;
-  if (!confirm(msg)) { sel.value = row.user_id || ''; return; }
-  const { error } = await sbClient.rpc('admin_link_diagnosis', { p_id: id, p_user_id: acc ? acc.user_id : null });
-  if (error) { alert('紐づけに失敗しました: ' + error.message); sel.value = row.user_id || ''; return; }
-  row.user_id = acc ? acc.user_id : null;
-  loadAccounts();
+  const before = input.defaultValue, email = input.value.trim().toLowerCase();
+  if (email === before.toLowerCase()) return;
+  if (email && !input.checkValidity()) { alert('メールアドレスの形が正しくありません。'); input.value = before; return; }
+  const name = row.nickname || '(無名)';
+  if (!confirm(email ? `「${name}」の診断を ${email} に紐づけます。` : `「${name}」の紐づけを外します。`)) { input.value = before; return; }
+  const { data, error } = await sbClient.rpc('admin_link_diagnosis_email', { p_id: id, p_email: email });
+  if (error) { alert('紐づけに失敗しました: ' + error.message); input.value = before; return; }
+  row.user_id = data === 'linked' ? (allAccounts.find(a => (a.email || '').toLowerCase() === email) || {}).user_id : null;
+  if (data === 'reserved') alert('このアドレスはまだログインしたことがないので予約しました。本人がこのアドレスの Google アカウントで初めてログインすると紐づきます。');
+  await loadAccounts();
 }
 
 // ===== 管理者 =====

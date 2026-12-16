@@ -126,3 +126,60 @@ revoke insert, update, delete, truncate on public.public_profiles from public, a
 -- 診断の追加は「ログインなし」か「自分の名前」でだけ。他人のアカウントになりすました行を作れないようにする。
 alter policy "allow anonymous insert" on public.diagnosis_results with check (user_id is null);
 alter policy "authenticated can insert" on public.diagnosis_results with check (user_id is null or user_id = auth.uid());
+
+-- 診断をメールアドレスで紐づける。まだログインしたことがない人の分は予約して、本人の初回ログインで紐づける。
+create table if not exists public.diagnosis_email_links (
+  diagnosis_id uuid primary key references public.diagnosis_results(id) on delete cascade,
+  email text not null
+);
+alter table public.diagnosis_email_links enable row level security;
+revoke all on public.diagnosis_email_links from anon, authenticated;
+
+create or replace function public.admin_list_email_links()
+returns table(diagnosis_id uuid, email text) language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  return query select l.diagnosis_id, l.email from diagnosis_email_links l;
+end $$;
+
+-- 戻り値：'linked'（紐づけた）、'reserved'（予約した）、'cleared'（外した）
+create or replace function public.admin_link_diagnosis_email(p_id uuid, p_email text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v text := lower(trim(coalesce(p_email, ''))); u uuid;
+begin
+  if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  if not exists (select 1 from diagnosis_results where id = p_id) then raise exception 'diagnosis not found'; end if;
+  delete from diagnosis_email_links where diagnosis_id = p_id;
+  if v = '' then
+    update diagnosis_results set user_id = null where id = p_id;
+    return 'cleared';
+  end if;
+  if v !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then raise exception 'bad email'; end if;
+  select id into u from auth.users where lower(email) = v and email_confirmed_at is not null limit 1;
+  update diagnosis_results set user_id = u where id = p_id;
+  if u is not null then return 'linked'; end if;
+  insert into diagnosis_email_links (diagnosis_id, email) values (p_id, v);
+  return 'reserved';
+end $$;
+
+-- ログインのたびにサイトが呼ぶ。同じ端末の匿名診断と、このメールアドレスに予約された診断を引き取る。
+create or replace function public.claim_anonymous_diagnosis(p_device_id text)
+returns integer language plpgsql security definer set search_path = public as $$
+declare by_device int; by_email int; v text;
+begin
+  if auth.uid() is null then return 0; end if;
+  update diagnosis_results set user_id = auth.uid() where device_id = p_device_id and user_id is null;
+  get diagnostics by_device = row_count;
+  -- 本人のものと確認できたメールアドレスだけを使う
+  select lower(email) into v from auth.users where id = auth.uid() and email_confirmed_at is not null;
+  update diagnosis_results d set user_id = auth.uid()
+    from diagnosis_email_links l where l.diagnosis_id = d.id and l.email = v and d.user_id is null;
+  get diagnostics by_email = row_count;
+  delete from diagnosis_email_links where email = v;
+  return by_device + by_email;
+end $$;
+
+revoke all on function public.admin_list_email_links() from public, anon;
+revoke all on function public.admin_link_diagnosis_email(uuid, text) from public, anon;
+grant execute on function public.admin_list_email_links() to authenticated;
+grant execute on function public.admin_link_diagnosis_email(uuid, text) to authenticated;
