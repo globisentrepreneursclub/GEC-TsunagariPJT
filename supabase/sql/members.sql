@@ -124,7 +124,7 @@ grant execute on function public.admin_remove_admin(text) to authenticated;
 revoke insert, update, delete, truncate on public.public_profiles from public, anon, authenticated;
 
 -- 診断の追加は「ログインなし」か「自分の名前」でだけ。他人のアカウントになりすました行を作れないようにする。
-alter policy "allow anonymous insert" on public.diagnosis_results with check (user_id is null);
+drop policy if exists "allow anonymous insert" on public.diagnosis_results;   -- ログインなしの追加は z-approval.sql で閉じた
 alter policy "authenticated can insert" on public.diagnosis_results with check (user_id is null or user_id = auth.uid());
 
 -- 診断をメールアドレスで紐づける。まだログインしたことがない人の分は予約して、本人の初回ログインで紐づける。
