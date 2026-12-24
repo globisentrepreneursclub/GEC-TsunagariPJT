@@ -122,6 +122,7 @@
           </div>
         </div>
         <div class="lv-box" id="lv-box"><b id="lv"></b><span id="lv-note"></span></div>
+        <div id="xp-box" class="xp-box hidden"><div class="xp-head"><b id="xp-total"></b><span>累計XP ／ 直近30日 <b id="xp-recent" style="font-size:inherit;font-weight:700"></b></span></div><div id="xp-bars"></div></div>
         <div id="owner" class="owner hidden">
           <strong>あなたのプロフィールです</strong>
           <span id="owner-note">フェーズや取り組みを更新すると、近い仲間とおすすめのイベントが変わります。</span>
@@ -193,6 +194,7 @@
 
 <script src="assets/site.js"></script>
 <script src="lib/match.js"></script>
+<script src="lib/xp.js"></script>
 <script>
 const PARAM_LABELS=[['VISION','ビジョン力'],['ACTION','実行力'],['EMPATHY','共感力'],['ANALYSIS','分析力'],['CREATIVE','創造力'],['RISK','挑戦力'],['TEAM','巻き込み力'],['PERSIST','継続力']];
 const $=id=>document.getElementById(id);
@@ -282,6 +284,10 @@ function setupShare(name,charName){
     }catch(_){}
     $('lv').textContent=`Lv ${level}`;
     $('lv-note').textContent=`Lv ${level+1} まで、仲間 ${2**(level-1)} 人の承認が必要です`;
+    try{
+      const {data:xp}=await sb.rpc('get_public_xp',{p_user_ids:[m.user_id]});
+      if(xp&&xp[0]){$('xp-total').textContent=GecXp.num(xp[0].total_xp);$('xp-recent').textContent=GecXp.num(xp[0].recent_xp);$('xp-bars').innerHTML=GecXp.bars(xp[0].by_category);show('xp-box')}
+    }catch(_){}
   }else show('lv-box',false);
 
   // 現状

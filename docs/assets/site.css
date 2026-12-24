@@ -58,3 +58,14 @@ h1,h2,h3{margin:0}
   .site-footer .container{flex-direction:row;justify-content:space-between;align-items:center}
   .site-footer img{height:44px}
 }
+
+/* 経験値（XP）の棒グラフ */
+.xp-row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+.xp-row span{width:8.5em;flex-shrink:0;color:var(--muted)}
+.xp-track{flex:1;height:8px;background:var(--kv);border-radius:9999px;overflow:hidden}
+.xp-fill{height:100%;background:var(--navy);border-radius:9999px}
+.xp-row b{width:3.6em;text-align:right;font-weight:700}
+.xp-box{padding:16px;background:var(--raised);border-radius:4px}
+.xp-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.xp-head b{font-size:32px;line-height:1;font-weight:500;color:var(--navy)}
+.xp-head span{font-size:13px;color:var(--muted)}

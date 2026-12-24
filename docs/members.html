@@ -131,7 +131,7 @@
           <div class="field"><label for="f-year">GLOBIS 期</label><select id="f-year" class="input"><option value="">すべて</option></select></div>
           <div class="field"><label for="f-campus">校</label><select id="f-campus" class="input"><option value="">すべて</option></select></div>
         </div>
-        <div class="field sort-sp"><label for="f-sort-sp">並び順</label><select id="f-sort-sp" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="active">最近ログインした順</option></select></div>
+        <div class="field sort-sp"><label for="f-sort-sp">並び順</label><select id="f-sort-sp" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="xp">経験値が多い順</option><option value="active">最近ログインした順</option></select></div>
         <label class="check"><input type="checkbox" id="f-anon" checked>アカウント未登録（匿名診断）も表示</label>
         <button type="button" id="close-filter" class="btn btn-primary sort-sp">この条件で表示</button>
       </div>
@@ -140,7 +140,7 @@
     <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
       <div class="bar sort-pc">
         <span class="count"><strong id="count-pc">—</strong> 名のメンバー</span>
-        <div class="sort-pc"><label for="f-sort">並び順</label><select id="f-sort" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="active">最近ログインした順</option></select></div>
+        <div class="sort-pc"><label for="f-sort">並び順</label><select id="f-sort" class="input"><option value="recent">最近診断した順</option><option value="level">Lvが高い順</option><option value="xp">経験値が多い順</option><option value="active">最近ログインした順</option></select></div>
       </div>
       <div id="grid" class="grid"><div class="empty">読み込み中...</div></div>
       <button type="button" id="more" class="btn btn-outline more hidden">さらに表示</button>
@@ -157,10 +157,11 @@
 
 <script src="assets/site.js"></script>
 <script src="lib/match.js"></script>
+<script src="lib/xp.js"></script>
 <script>
 const PAGE=24;
 const PHASES=[['','すべて'],...Object.entries(STAGE_LABELS)];
-let all=[], levelBy={}, activeBy={}, phase='', shown=PAGE;
+let all=[], levelBy={}, activeBy={}, xpBy={}, phase='', shown=PAGE;
 const $=id=>document.getElementById(id);
 
 $('phases').innerHTML=PHASES.map(([v,l])=>`<button type="button" class="phase" data-v="${v}" aria-pressed="${v===''}">${esc(l)}</button>`).join('');
@@ -184,6 +185,7 @@ function filtered(){
   if(campus)rows=rows.filter(m=>m.globis_campus===campus);
   if(q)rows=rows.filter(m=>[m.nickname,m.skills,m.goal,m.bio,m.globis_campus,m.globis_enrollment_year].some(v=>String(v??'').toLowerCase().includes(q)));
   const sort=$('f-sort').value;
+  if(sort==='xp')rows=[...rows].sort((a,b)=>(xpBy[b.user_id]||0)-(xpBy[a.user_id]||0));
   if(sort==='level')rows=[...rows].sort((a,b)=>(levelBy[b.user_id]||0)-(levelBy[a.user_id]||0));
   if(sort==='active')rows=[...rows].sort((a,b)=>new Date(activeBy[b.user_id]||0)-new Date(activeBy[a.user_id]||0));
   return rows;
@@ -202,7 +204,7 @@ function card(m){
   return `<div class="mem-wrap"><a class="mem" href="profile.html?id=${encodeURIComponent(m.id)}">
     <span class="mem-ava">${ava}</span>
     <div class="mem-body">
-      <div class="mem-row"><strong>${esc(m.nickname)||'???'}</strong>${m.user_id?`<span class="mem-lv">Lv ${levelBy[m.user_id]||1}</span>`:'<span class="mem-sub">匿名診断</span>'}</div>
+      <div class="mem-row"><strong>${esc(m.nickname)||'???'}</strong>${m.user_id?`<span class="mem-lv">Lv ${levelBy[m.user_id]||1}${xpBy[m.user_id]?` ・ ${GecXp.num(xpBy[m.user_id])}XP`:''}</span>`:'<span class="mem-sub">匿名診断</span>'}</div>
       <div class="mem-row" style="justify-content:flex-start">${STAGE_LABELS[m.stage]?`<span class="badge">${esc(STAGE_LABELS[m.stage])}</span>`:''}${globis?`<span class="mem-sub">${esc(globis)}</span>`:''}</div>
       ${c.name?`<span class="mem-sub">${esc(c.name)}${c.entrepreneurType?'（'+esc(c.entrepreneurType)+'）':''}</span>`:''}
       ${themes?`<span class="mem-themes">${esc(themes)}</span>`:''}
@@ -239,6 +241,8 @@ function render(){
     if(ids.length){
       const {data:lv}=await sb.rpc('get_public_levels',{p_user_ids:ids});
       (lv||[]).forEach(r=>{levelBy[r.user_id]=r.level;if(r.last_active_at)activeBy[r.user_id]=r.last_active_at});
+      const {data:xp}=await sb.rpc('get_public_xp',{p_user_ids:ids});
+      (xp||[]).forEach(r=>{xpBy[r.user_id]=r.total_xp});
     }
   }catch(_){}
   render();

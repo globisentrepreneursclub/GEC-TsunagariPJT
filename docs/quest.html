@@ -340,6 +340,52 @@
 </div>
 </div>
 
+<!-- ===== 経験値・AI連携 ===== -->
+<div id="screen-xp" class="screen">
+<div style="max-width:440px;margin:0 auto;padding:32px 20px 60px">
+<div style="text-align:center;margin-bottom:20px">
+<div class="sec-chip" style="margin-bottom:14px">経験値</div>
+<h2 style="font-size:1.4rem;font-weight:900;margin-bottom:6px">行動を記録して、経験値をためる</h2>
+<p style="font-size:0.82rem;color:var(--sub);line-height:1.7">営業・資金調達・開発・採用など、やったことの数が見える化されます。承認されたメンバーに公開され、相談する人・される人の目安になります。</p>
+</div>
+<div class="gec-card" style="padding:18px;margin-bottom:14px">
+<div class="xp-head"><b id="xp-total">0</b><span>累計XP</span></div>
+<div id="xp-bars"></div>
+<p style="font-size:0.7rem;color:var(--sub);margin:10px 0 0;line-height:1.6">棒グラフは、一度きりの大きな成果が偏らないよう、1つの行動あたり300XPまでで描いています。累計XPは上限なしです。</p>
+</div>
+<div class="gec-card" style="padding:18px;margin-bottom:14px">
+<div style="font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:10px">行動を記録する</div>
+<label for="xp-action" style="display:block;font-size:0.72rem;color:var(--sub);margin-bottom:4px">行動</label>
+<select id="xp-action" class="rpg-input" style="font-size:0.85rem;margin-bottom:10px" onchange="onXpActionChange()"></select>
+<div id="xp-count-wrap" style="margin-bottom:10px"><label for="xp-count" style="display:block;font-size:0.72rem;color:var(--sub);margin-bottom:4px"><span id="xp-count-label">その日の合計回数</span></label><input id="xp-count" type="number" min="1" max="99" value="1" class="rpg-input" style="font-size:0.85rem"></div>
+<div id="xp-case-wrap" class="hidden" style="margin-bottom:10px"><label for="xp-case" style="display:block;font-size:0.72rem;color:var(--sub);margin-bottom:4px">案件の目印（同じ案件には同じ目印。相手の名前は入れないでください）</label><input id="xp-case" type="text" maxlength="24" class="rpg-input" style="font-size:0.85rem"></div>
+<label for="xp-date" style="display:block;font-size:0.72rem;color:var(--sub);margin-bottom:4px">日付（14日前まで）</label>
+<input id="xp-date" type="date" class="rpg-input" style="font-size:0.85rem;margin-bottom:12px">
+<button class="btn-primary" style="width:100%" onclick="submitXp()">記録する</button>
+<div id="xp-msg" role="status" style="text-align:center;font-size:0.78rem;margin-top:10px;min-height:1.2em"></div>
+<p id="xp-rule" style="font-size:0.7rem;color:var(--sub);margin:8px 0 0;line-height:1.6"></p>
+</div>
+<div class="gec-card" style="padding:18px;margin-bottom:20px">
+<div style="font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:6px">自分のAIとつなぐ</div>
+<p style="font-size:0.78rem;color:var(--sub);line-height:1.7;margin:0 0 10px">毎日の行動レポートを作っているAIに、この窓口を教えると、経験値を自動で足せます。送れるのは「行動の種類・回数・日付・案件の目印」だけです。社名・氏名・金額・URL・メモを入れる欄はなく、混ざっていると、その送信は全体が断られます。</p>
+<div id="xp-token-status" style="font-size:0.78rem;margin-bottom:10px"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+<button class="btn-secondary" style="flex:1" onclick="createXpToken()">合言葉を発行する</button>
+<button id="xp-revoke" class="btn-secondary hidden" style="flex:1" onclick="revokeXpToken()">連携をやめる</button>
+</div>
+<div id="xp-token-box" class="hidden" style="margin-bottom:10px">
+<p style="font-size:0.74rem;color:#b3261e;font-weight:700;margin:0 0 6px;line-height:1.6">この合言葉は今だけ表示されます。パスワードと同じように扱い、AIの設定欄にだけ貼ってください。</p>
+<input id="xp-token-value" type="text" readonly class="rpg-input" style="font-size:0.72rem;font-family:monospace" aria-label="合言葉">
+</div>
+<label for="xp-prompt" style="display:block;font-size:0.72rem;color:var(--sub);margin-bottom:4px">AIに渡す指示文（コピーして、AIの設定に貼ります）</label>
+<textarea id="xp-prompt" readonly rows="8" class="rpg-input" style="font-size:0.7rem;font-family:monospace;resize:vertical"></textarea>
+<button class="btn-secondary" style="width:100%;margin-top:8px" onclick="copyXpPrompt()">指示文をコピー</button>
+<div id="xp-copy-msg" role="status" style="text-align:center;font-size:0.74rem;margin-top:6px;min-height:1.2em"></div>
+</div>
+<button class="btn-secondary" style="width:100%" onclick="goTo('room')">← マイルーム</button>
+</div>
+</div>
+
 <!-- ========================================================
      SCREEN 9: 共有
 ======================================================== -->
@@ -429,6 +475,7 @@
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px">
 <button class="room-tile" onclick="goTo('detail')"><span class="room-tile-icon">📊</span><span class="room-tile-label">診断結果</span></button>
 <button class="room-tile needs-approval" onclick="goTo('quest')"><span class="room-tile-icon">🎯</span><span class="room-tile-label">クエスト</span></button>
+<button class="room-tile needs-approval" onclick="goTo('xp')"><span class="room-tile-icon">🏅</span><span class="room-tile-label">経験値・AI連携</span></button>
 <button class="room-tile needs-approval" onclick="goTo('share')"><span class="room-tile-icon">📤</span><span class="room-tile-label">結果をシェア</span></button>
 <button id="room-mypage-btn" class="room-tile needs-approval" onclick="openMyPage()"><span class="room-tile-icon">📘</span><span class="room-tile-label">マイページ<br>（公開リンク）</span></button>
 <button class="room-tile needs-approval" onclick="window.location.href='members.html'"><span class="room-tile-icon">🗺️</span><span class="room-tile-label">メンバー一覧</span></button>
@@ -515,9 +562,10 @@
 <script src="data/questions.js"></script>
 <script src="data/characters.js"></script>
 <script src="data/quests.js"></script>
+<script src="lib/xp.js"></script>
 <script src="lib/diagnosis.js"></script>
 <!-- config.js はGit管理外（.gitignore）。config.example.js をコピーして値を設定してください -->
 <script src="config.js"></script>
-<script src="gec-app.js?v=20261217d"></script>
+<script src="gec-app.js?v=20261224a"></script>
 </body>
 </html>

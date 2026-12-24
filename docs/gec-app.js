@@ -324,7 +324,7 @@ document.addEventListener('click', e => {
 function goTo(id) {
   // マイルーム/承認画面はアカウントに紐づく画面のため、未ログインなら必ずログインへ誘導する
   if ((id === 'room' || id === 'approve') && !currentUser) { requireLoginThenGoTo(id); return; }
-  if (currentUser && !approved && ['quest', 'share', 'approve'].includes(id)) {
+  if (currentUser && !approved && ['quest', 'share', 'approve', 'xp'].includes(id)) {
     alert('管理者の承認後に使えます。');
     if (!document.getElementById('screen-room').classList.contains('active')) goTo('room');
     return;
@@ -345,6 +345,7 @@ function goTo(id) {
   if (id === 'share')    renderShare();
   if (id === 'room')     renderRoom();
   if (id === 'approve')  renderApprovals();
+  if (id === 'xp')       renderXp();
 }
 
 // ===== プロフィール =====
@@ -862,6 +863,125 @@ async function submitQuestClaim() {
     msg.style.color = '#b3261e';
     msg.textContent = '⚠️ 申請に失敗しました';
   }
+}
+
+// ===== 経験値（XP）と AI 連携 =====
+let xpCatalog = null, xpTokenPlain = '';
+const XP_KIND = { repeat: '何度でも', once: '一度だけ', case: '案件ごとに一度' };
+const todayStr = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+
+async function loadXpCatalog() {
+  if (xpCatalog) return xpCatalog;
+  const { data, error } = await supabaseClient.from('xp_actions').select('*').order('sort');
+  if (error) { console.error('xp_actions error:', error); return []; }
+  return (xpCatalog = data || []);
+}
+
+async function renderXp() {
+  const cat = await loadXpCatalog();
+  const sel = document.getElementById('xp-action');
+  if (!sel.options.length) {
+    sel.innerHTML = GecXp.ORDER.map(c => `<optgroup label="${GecXp.CATS[c]}">` + cat.filter(a => a.category === c)
+      .map(a => `<option value="${a.code}">${a.label}（+${a.xp}・${XP_KIND[a.kind]}）</option>`).join('') + '</optgroup>').join('');
+  }
+  const d = document.getElementById('xp-date');
+  d.max = todayStr(); if (!d.value) d.value = todayStr();
+  d.min = new Date(Date.now() + 9 * 3600e3 - 14 * 864e5).toISOString().slice(0, 10);
+  onXpActionChange();
+  const { data } = await supabaseClient.rpc('get_public_xp', { p_user_ids: [currentUser.id] });
+  const row = (data || [])[0];
+  document.getElementById('xp-total').textContent = GecXp.num(row ? row.total_xp : 0);
+  document.getElementById('xp-bars').innerHTML = GecXp.bars(row ? row.by_category : {});
+  await refreshXpToken();
+}
+
+function onXpActionChange() {
+  const a = (xpCatalog || []).find(x => x.code === document.getElementById('xp-action').value);
+  if (!a) return;
+  document.getElementById('xp-count-wrap').classList.toggle('hidden', a.kind !== 'repeat');
+  document.getElementById('xp-count').max = a.daily_cap || 10;
+  document.getElementById('xp-case-wrap').classList.toggle('hidden', a.kind !== 'case');
+  const c = document.getElementById('xp-case');
+  if (a.kind === 'case' && !c.value) c.value = Math.random().toString(36).slice(2, 10);
+  document.getElementById('xp-rule').textContent = a.kind === 'repeat'
+    ? `1日${a.daily_cap || 10}回まで。その日の合計回数を入れてください（もう一度記録すると置き換わります）。`
+    : a.kind === 'once' ? '一度だけ数えます（2回目以降は数えません）。' : '同じ案件の目印では、一度だけ数えます。';
+}
+
+async function submitXp() {
+  const msg = document.getElementById('xp-msg');
+  const a = (xpCatalog || []).find(x => x.code === document.getElementById('xp-action').value);
+  if (!a) return;
+  const ev = { action: a.code, date: document.getElementById('xp-date').value || todayStr() };
+  if (a.kind === 'repeat') ev.count = parseInt(document.getElementById('xp-count').value, 10) || 1;
+  if (a.kind === 'case') ev.case = document.getElementById('xp-case').value.trim().toLowerCase();
+  if (a.kind === 'case' && !/^[a-z0-9_-]{1,24}$/.test(ev.case)) { msg.style.color = '#b3261e'; msg.textContent = '案件の目印は、半角の英小文字・数字・「-」「_」で24字までです。'; return; }
+  msg.style.color = '#002c50'; msg.textContent = '記録中...';
+  const { data, error } = await supabaseClient.rpc('log_my_xp', { p_events: [ev] });
+  if (error) { msg.style.color = '#b3261e'; msg.textContent = '記録できませんでした。回数や日付（14日前まで）を確かめてください。'; return; }
+  msg.style.color = '#176b45'; msg.textContent = `✅ 記録しました（累計 ${GecXp.num(data.total_xp)} XP）`;
+  if (a.kind === 'case') document.getElementById('xp-case').value = '';
+  renderXp();
+}
+
+async function refreshXpToken() {
+  const { data } = await supabaseClient.rpc('get_my_xp_token');
+  const t = (data || [])[0];
+  const fmt = v => new Date(v).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  document.getElementById('xp-token-status').textContent = t
+    ? `連携中（発行 ${fmt(t.created_at)}${t.last_used_at ? ' ／ 最後に受信 ' + fmt(t.last_used_at) : ' ／ まだ受信なし'}）` : 'まだ連携していません。';
+  document.getElementById('xp-revoke').classList.toggle('hidden', !t);
+  document.getElementById('xp-prompt').value = buildXpPrompt(xpTokenPlain);
+}
+
+async function createXpToken() {
+  const status = document.getElementById('xp-token-status').textContent;
+  if (status.startsWith('連携中') && !confirm('合言葉を作り直します。いまのAIの連携は止まり、新しい合言葉に入れ替えるまで送れなくなります。よろしいですか？')) return;
+  const { data, error } = await supabaseClient.rpc('create_xp_token');
+  if (error || !data) { alert('発行できませんでした。時間をおいて、もう一度お試しください。'); return; }
+  xpTokenPlain = data;
+  document.getElementById('xp-token-value').value = data;
+  document.getElementById('xp-token-box').classList.remove('hidden');
+  await refreshXpToken();
+}
+
+async function revokeXpToken() {
+  if (!confirm('AIとの連携をやめます。いまの合言葉は使えなくなります。よろしいですか？')) return;
+  const { error } = await supabaseClient.rpc('revoke_xp_token');
+  if (error) { alert('解除できませんでした。'); return; }
+  xpTokenPlain = '';
+  document.getElementById('xp-token-box').classList.add('hidden');
+  await refreshXpToken();
+}
+
+function buildXpPrompt(token) {
+  const list = (xpCatalog || []).map(a => `${a.code}\t${{ repeat: '↻', once: '★', case: '◇' }[a.kind]}\t+${a.xp}\t${a.label}${a.daily_cap ? '（1日' + a.daily_cap + '回まで）' : ''}`).join('\n');
+  return `あなたは私の毎日の行動記録を、GECポータルの「経験値」に送る係です。私が一日の行動をまとめたら、下の決まりで送ってください。
+
+【送り先】
+POST ${SUPABASE_URL}/rest/v1/rpc/xp_ingest
+ヘッダー: apikey: ${SUPABASE_ANON_KEY} ／ Content-Type: application/json
+本文: {"p_token":"${token || '（合言葉をここに入れる）'}","p_events":[{"action":"行動コード","count":回数,"date":"YYYY-MM-DD","case":"案件の目印"}]}
+
+【守ること（個人情報・取引先の情報を守るため）】
+- 送ってよい項目は action / count / date / case の4つだけ。会社名・人の名前・金額・URL・メールアドレス・メモなど、ほかの情報は絶対に入れない。入れると、その送信は全体が断られます。
+- 迷う行動、どれにも当てはまらない行動は送らない。
+- 同じ成果を別の行動コードで二重に送らない。同じ成果の別名なら、上位のものを1つだけ送る。
+
+【種類ごとの送り方】
+- ↻ 何度でも：countに「その日の合計回数」を入れる。同じ日に送り直すと置き換わる。1日の上限を超えた分は数えない。
+- ★ 一度だけ：到達したときに一度だけ送る。count・caseは付けない。
+- ◇ 案件ごとに一度：caseに、案件ごとの目印を付ける。目印は、あなたが作る半角の英小文字・数字・「-」「_」の24字までのランダムな文字列（例: k3f9a2）。相手が推測できる文字は使わない。同じ案件には同じ目印を使い、目印と案件の対応表は私の手元にだけ置いて、送らない。
+- dateは省略すると今日。14日前までの日付だけ送れる。
+
+【行動コード】コード／種類／XP／内容
+${list}`;
+}
+
+async function copyXpPrompt() {
+  const m = document.getElementById('xp-copy-msg');
+  try { await navigator.clipboard.writeText(document.getElementById('xp-prompt').value); m.style.color = '#176b45'; m.textContent = 'コピーしました。'; }
+  catch (e) { m.style.color = '#b3261e'; m.textContent = '上の文章を選んで、コピーしてください。'; }
 }
 
 // ===== 仲間のクエスト承認 =====
