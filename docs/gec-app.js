@@ -892,6 +892,14 @@ async function renderXp() {
   const row = (data || [])[0];
   document.getElementById('xp-total').textContent = GecXp.num(row ? row.total_xp : 0);
   document.getElementById('xp-bars').innerHTML = GecXp.bars(row ? row.by_category : {});
+  try {
+    const total = row ? row.total_xp : 0;
+    const [{ data: lv }, { data: steps }] = await Promise.all([supabaseClient.rpc('get_my_level'), supabaseClient.from('xp_levels').select('*')]);
+    const cur = (lv && lv[0]) ? lv[0].level : 1;
+    const next = (steps || []).find(s => s.level === cur + 1);
+    document.getElementById('xp-lv').textContent = next
+      ? `Lv.${cur} ／ 次のLv.${cur + 1}まで、あと ${GecXp.num(Math.max(0, next.min_xp - total))} XP` : `Lv.${cur}`;
+  } catch (e) { console.error('xp level failed:', e); }
   await refreshXpToken();
 }
 

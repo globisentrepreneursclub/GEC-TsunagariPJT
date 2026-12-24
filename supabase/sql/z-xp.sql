@@ -245,3 +245,62 @@ $$;
 grant execute on function public.get_public_xp(uuid[]) to anon, authenticated;
 
 -- アカウント削除でも、経験値の記録とAIの合言葉は消える（どちらも user_id に紐づき、ユーザーを消すと一緒に消える）
+
+-- ===== 経験値で決まる Lv =====
+-- 表示する Lv は、「仲間の承認で上がった Lv」と「経験値で決まる Lv」の高いほう（今の Lv は下がらない）。
+-- 必要な経験値は、この表を書き換えれば変えられる。
+create table if not exists public.xp_levels (level integer primary key, min_xp integer not null);
+alter table public.xp_levels enable row level security;
+revoke all on public.xp_levels from anon, authenticated;
+grant select on public.xp_levels to anon, authenticated;
+drop policy if exists xp_levels_read on public.xp_levels;
+create policy xp_levels_read on public.xp_levels for select to anon, authenticated using (true);
+insert into public.xp_levels (level, min_xp) values
+  (1,0),(2,50),(3,150),(4,300),(5,500),(6,800),(7,1200),(8,1800),(9,2600),(10,3600),(11,5000),(12,7000),(13,10000),(14,15000)
+on conflict (level) do update set min_xp = excluded.min_xp;
+
+create or replace function public.effective_level(p_user uuid)
+returns integer language sql stable security definer set search_path = public as $$
+  select greatest(
+    coalesce((select up.level from user_progress up where up.user_id = p_user), 1),
+    coalesce((select max(l.level) from xp_levels l where l.min_xp <= coalesce((select sum(x.xp) from xp_log x where x.user_id = p_user), 0)), 1))
+$$;
+revoke all on function public.effective_level(uuid) from public, anon, authenticated;
+
+create or replace function public.get_my_level()
+returns table(level integer, pending_claim_id uuid, pending_achievement_text text, pending_approvals_required integer, pending_approvals_count integer, pending_created_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+declare v_level integer; v_claim record;
+begin
+  if auth.uid() is null then return; end if;
+  v_level := public.effective_level(auth.uid());
+  select c.id, c.achievement_text, c.approvals_required, c.created_at into v_claim
+    from level_claims c where c.user_id = auth.uid() and c.status = 'pending' limit 1;
+  if v_claim.id is null then
+    return query select v_level, null::uuid, null::text, null::integer, null::integer, null::timestamptz;
+  else
+    return query select v_level, v_claim.id, v_claim.achievement_text, v_claim.approvals_required,
+      (select count(*)::integer from level_approvals a where a.claim_id = v_claim.id), v_claim.created_at;
+  end if;
+end $$;
+
+create or replace function public.get_public_levels(p_user_ids uuid[] default null)
+returns table(user_id uuid, level integer, last_active_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select u.uid, public.effective_level(u.uid), (select up.last_active_at from user_progress up where up.user_id = u.uid)
+  from (select up.user_id as uid from user_progress up union select x.user_id from xp_log x) u
+  where (public.is_member() or u.uid = auth.uid()) and (p_user_ids is null or u.uid = any(p_user_ids))
+$$;
+
+-- 申請は、いまの（経験値を含む）Lv から次の Lv へ
+create or replace function public.submit_level_claim(p_achievement_text text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_level integer;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  if p_achievement_text is null or length(trim(p_achievement_text)) = 0 then raise exception 'achievement text required'; end if;
+  if exists (select 1 from level_claims where user_id = auth.uid() and status = 'pending') then raise exception 'claim already pending'; end if;
+  v_level := public.effective_level(auth.uid());
+  insert into level_claims (user_id, from_level, to_level, achievement_text, approvals_required)
+    values (auth.uid(), v_level, v_level + 1, trim(p_achievement_text), power(2, v_level - 1)::integer);
+end $$;
